@@ -1,4 +1,5 @@
-﻿using System;
+using System;
+using System.Collections.Generic;
 using Lithnet.CredentialProvider.Interop;
 
 namespace Lithnet.CredentialProvider
@@ -11,15 +12,15 @@ namespace Lithnet.CredentialProvider
             {
                 this.logger.LogTrace("SetUserArray");
 
-                if (users.GetCount(out uint count) != HRESULT.S_OK)
+                var reader = new CredentialProviderUserSnapshotReader(this.LoggerFactory);
+                int hresult = reader.Read(users, out IReadOnlyList<CredentialProviderUser> snapshots);
+                if (hresult != HRESULT.S_OK)
                 {
-                    this.logger.LogTrace("ICredentialProviderUserArray.GetCount failed");
-                    return HRESULT.S_FALSE;
+                    return hresult;
                 }
 
-                this.logger.LogTrace($"SetUserArray called with {count} users");
-
-                this.credentialProviderUsers = users;
+                this.logger.LogTrace($"SetUserArray called with {snapshots.Count} users");
+                this.SetCredentialProviderUsers(snapshots);
                 return HRESULT.S_OK;
             }
             catch (Exception ex)

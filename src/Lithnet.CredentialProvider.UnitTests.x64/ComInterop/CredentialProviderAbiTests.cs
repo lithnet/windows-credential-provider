@@ -1,6 +1,7 @@
 using System;
 using System.Runtime.InteropServices;
 using System.Threading;
+using Lithnet.CredentialProvider.Interop;
 using NUnit.Framework;
 
 namespace Lithnet.CredentialProvider.UnitTests.ComInterop
@@ -200,7 +201,7 @@ namespace Lithnet.CredentialProvider.UnitTests.ComInterop
             var provider = new AbiTestCredentialProvider();
             var users = new TestCredentialProviderUserArray();
 
-            SetEmptyUserArray(provider, users);
+            SetUserArray(provider, users);
 
             Assert.That(users.GetCountCallCount, Is.EqualTo(1));
 
@@ -214,7 +215,7 @@ namespace Lithnet.CredentialProvider.UnitTests.ComInterop
             var provider = new AbiTestCredentialProvider();
             var users = new TestCredentialProviderUserArray();
 
-            SetEmptyUserArray(provider, users);
+            SetUserArray(provider, users);
 
             using (ComInterfacePointer providerInterface = ComInterfacePointer.Create(provider, CredentialProviderAbi.ICredentialProvider))
             {
@@ -226,11 +227,44 @@ namespace Lithnet.CredentialProvider.UnitTests.ComInterop
                 Assert.That(count, Is.EqualTo(1));
                 Assert.That(defaultCredential, Is.EqualTo(CredentialProviderAbi.NoDefaultCredential));
                 Assert.That(autoLogonWithDefault, Is.EqualTo(0));
-                Assert.That(users.GetCountCallCount, Is.EqualTo(2));
+                Assert.That(users.GetCountCallCount, Is.EqualTo(1));
                 Assert.That(provider.Tile, Is.Not.Null);
             }
 
             GC.KeepAlive(users);
+            GC.KeepAlive(provider);
+        }
+
+        [Test]
+        public void SetUserArrayCapturesUserThroughWindowsSdkCallbackSlots()
+        {
+            var provider = new AbiTestCredentialProvider();
+            var user = new TestCredentialProviderUser(
+                "before-direct-sid",
+                "before-qualified-name",
+                "before-primary-sid",
+                "before-user-name",
+                "before-display-name",
+                "before-logon-status",
+                "before-provider-id");
+            var users = new TestCredentialProviderUserArray(user);
+
+            SetUserArray(provider, users);
+            user.DirectSid = "after-direct-sid";
+            user.DisplayName = "after-display-name";
+            Assert.That(((ICredentialProvider)provider).GetCredentialCount(out uint count, out uint defaultCredential, out int autoLogonWithDefault), Is.EqualTo(CredentialProviderAbi.S_OK));
+
+            Assert.That(users.GetCountCallCount, Is.EqualTo(1));
+            Assert.That(users.GetAtCallCount, Is.EqualTo(1));
+            Assert.That(user.GetSidCallCount, Is.EqualTo(1));
+            Assert.That(user.GetStringValueCallCount, Is.EqualTo(6));
+            Assert.That(provider.SuppliedUsers, Has.Count.EqualTo(1));
+            Assert.That(provider.SuppliedUsers[0].GetSid(out string directSid), Is.EqualTo(CredentialProviderAbi.S_OK));
+            Assert.That(directSid, Is.EqualTo("before-direct-sid"));
+            Assert.That(provider.SuppliedUsers[0].DisplayName, Is.EqualTo("before-display-name"));
+
+            GC.KeepAlive(users);
+            GC.KeepAlive(user);
             GC.KeepAlive(provider);
         }
 
@@ -240,7 +274,7 @@ namespace Lithnet.CredentialProvider.UnitTests.ComInterop
             var provider = new AbiTestCredentialProvider();
             var users = new TestCredentialProviderUserArray();
 
-            SetEmptyUserArray(provider, users);
+            SetUserArray(provider, users);
 
             using (ComInterfacePointer providerInterface = ComInterfacePointer.Create(provider, CredentialProviderAbi.ICredentialProvider))
             {
@@ -399,7 +433,7 @@ namespace Lithnet.CredentialProvider.UnitTests.ComInterop
             Assert.That(Marshal.SizeOf<NativeCredentialProviderFieldDescriptor>(), Is.EqualTo(expectedSize));
         }
 
-        private static void SetEmptyUserArray(AbiTestCredentialProvider provider, TestCredentialProviderUserArray users)
+        private static void SetUserArray(AbiTestCredentialProvider provider, TestCredentialProviderUserArray users)
         {
             using (ComInterfacePointer setUserArrayInterface = ComInterfacePointer.Create(provider, CredentialProviderAbi.ICredentialProviderSetUserArray))
             using (ComInterfacePointer userArrayInterface = ComInterfacePointer.Create(users, CredentialProviderAbi.ICredentialProviderUserArray))
@@ -414,7 +448,7 @@ namespace Lithnet.CredentialProvider.UnitTests.ComInterop
 
         private static ComInterfacePointer CreateCredentialInterface(AbiTestCredentialProvider provider, TestCredentialProviderUserArray users)
         {
-            SetEmptyUserArray(provider, users);
+            SetUserArray(provider, users);
 
             using (ComInterfacePointer providerInterface = ComInterfacePointer.Create(provider, CredentialProviderAbi.ICredentialProvider))
             {

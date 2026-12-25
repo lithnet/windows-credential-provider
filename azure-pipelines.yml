@@ -41,6 +41,24 @@ stages:
   displayName: Test credential provider
   dependsOn: []
   jobs:
+    - job: test_nativeaot_generator
+      displayName: Test NativeAOT generator
+      steps:
+        - task: UseDotNet@2
+          displayName: Install .NET 8 SDK
+          inputs:
+            packageType: sdk
+            version: 8.0.x
+
+        - task: DotNetCoreCLI@2
+          displayName: Test NativeAOT generator
+          inputs:
+            command: test
+            projects: src/Lithnet.CredentialProvider.NativeAot.Generators.UnitTests/Lithnet.CredentialProvider.NativeAot.Generators.UnitTests.csproj
+            arguments: '--configuration $(buildConfiguration)'
+            publishTestResults: true
+            testRunTitle: NativeAOT generator
+
     - job: test_windows
       displayName: Test Windows
       strategy:
@@ -48,10 +66,14 @@ stages:
           x64:
             testArchitecture: x64
             testImage: windows-latest
+            nativeAotRuntimeIdentifier: win-x64
+            nativeAotTargetFrameworks: net8.0-windows,net9.0-windows,net10.0-windows
             testProject: src/Lithnet.CredentialProvider.UnitTests.x64/Lithnet.CredentialProvider.UnitTests.x64.csproj
           x86:
             testArchitecture: x86
             testImage: windows-latest
+            nativeAotRuntimeIdentifier: win-x86
+            nativeAotTargetFrameworks: net9.0-windows,net10.0-windows
             testProject: src/Lithnet.CredentialProvider.UnitTests.x86/Lithnet.CredentialProvider.UnitTests.x86.csproj
       pool:
         vmImage: $(testImage)
@@ -106,6 +128,33 @@ stages:
             publishTestResults: true
             testRunTitle: Credential Provider $(testArchitecture)
 
+        - task: PowerShell@2
+          displayName: Invoke NativeAOT COM server $(testArchitecture)
+          env:
+            DOTNET_ROOT_X86: $(Agent.TempDirectory)\dotnet-x86
+          inputs:
+            targetType: inline
+            script: |
+              $ErrorActionPreference = 'Stop'
+              $publishPath = "$(Agent.TempDirectory)\credential-provider-nativeaot-$(testArchitecture)"
+
+              foreach ($targetFramework in '$(nativeAotTargetFrameworks)'.Split(','))
+              {
+                  $frameworkPublishPath = Join-Path $publishPath $targetFramework
+                  & dotnet publish 'src/samples/Lithnet.CredentialProvider.Sample.NativeAot/Lithnet.CredentialProvider.Sample.NativeAot.csproj' --configuration '$(buildConfiguration)' --framework $targetFramework --runtime '$(nativeAotRuntimeIdentifier)' --property:GeneratePackageOnBuild=false --output $frameworkPublishPath
+                  if ($LASTEXITCODE -ne 0)
+                  {
+                      throw "NativeAOT publish for $targetFramework failed with exit code $LASTEXITCODE"
+                  }
+
+                  $nativeDll = Join-Path $frameworkPublishPath 'Lithnet.CredentialProvider.Sample.NativeAot.dll'
+                  & dotnet run --project 'src/Lithnet.CredentialProvider.NativeAot.ActivationHarness/Lithnet.CredentialProvider.NativeAot.ActivationHarness.csproj' --configuration '$(buildConfiguration)' --arch '$(testArchitecture)' -- $nativeDll
+                  if ($LASTEXITCODE -ne 0)
+                  {
+                      throw "NativeAOT COM invocation for $targetFramework failed with exit code $LASTEXITCODE"
+                  }
+              }
+
     - template: templates/azure-vm-start.yaml@release_tools
       parameters:
         jobName: start_arm64_test_vm
@@ -154,6 +203,31 @@ stages:
             publishTestResults: true
             testRunTitle: Credential Provider ARM64
 
+        - task: PowerShell@2
+          displayName: Invoke NativeAOT COM server ARM64
+          inputs:
+            targetType: inline
+            script: |
+              $ErrorActionPreference = 'Stop'
+              $publishPath = "$(Agent.TempDirectory)\credential-provider-nativeaot-arm64"
+
+              foreach ($targetFramework in @('net8.0-windows', 'net9.0-windows', 'net10.0-windows'))
+              {
+                  $frameworkPublishPath = Join-Path $publishPath $targetFramework
+                  & dotnet publish 'src/samples/Lithnet.CredentialProvider.Sample.NativeAot/Lithnet.CredentialProvider.Sample.NativeAot.csproj' --configuration '$(buildConfiguration)' --framework $targetFramework --runtime win-arm64 --property:GeneratePackageOnBuild=false --output $frameworkPublishPath
+                  if ($LASTEXITCODE -ne 0)
+                  {
+                      throw "NativeAOT publish for $targetFramework failed with exit code $LASTEXITCODE"
+                  }
+
+                  $nativeDll = Join-Path $frameworkPublishPath 'Lithnet.CredentialProvider.Sample.NativeAot.dll'
+                  & dotnet run --project 'src/Lithnet.CredentialProvider.NativeAot.ActivationHarness/Lithnet.CredentialProvider.NativeAot.ActivationHarness.csproj' --configuration '$(buildConfiguration)' --arch arm64 -- $nativeDll
+                  if ($LASTEXITCODE -ne 0)
+                  {
+                      throw "NativeAOT COM invocation for $targetFramework failed with exit code $LASTEXITCODE"
+                  }
+              }
+
     - template: templates/azure-vm-stop.yaml@release_tools
       parameters:
         jobName: stop_arm64_test_vm
@@ -184,6 +258,8 @@ stages:
         parameters:
           path:
             - '$(Build.SourcesDirectory)/**/Lithnet.CredentialProvider.dll'
+            - '$(Build.SourcesDirectory)/**/Lithnet.CredentialProvider.NativeAot.Generators.dll'
+            - '$(Build.SourcesDirectory)/**/Lithnet.CredentialProvider.NativeAot.Interop.dll'
           environment: 'prod'
           azureSubscription: '$(azure.subscription)'
           description: 'Lithnet Windows Credential Provider'

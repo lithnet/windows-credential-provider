@@ -15,6 +15,13 @@ namespace Lithnet.CredentialProvider.ModuleInit
 #pragma warning restore CA2255
         public static void AttachResolver()
         {
+#if NET8_0_OR_GREATER
+            if (!RuntimeFeature.IsDynamicCodeSupported)
+            {
+                return;
+            }
+#endif
+
             Trace.WriteLine($"Loaded assembly {Assembly.GetExecutingAssembly().Location}");
             Trace.WriteLine("Attaching assembly resolver");
             AppDomain.CurrentDomain.AssemblyResolve += CurrentDomain_AssemblyResolve;

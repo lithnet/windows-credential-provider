@@ -1,150 +1,68 @@
-﻿using System;
-using System.Runtime.InteropServices;
 using Lithnet.CredentialProvider.Interop;
 
 namespace Lithnet.CredentialProvider
 {
     /// <summary>
-    /// Represents a user provided by the credential framework
+    /// Represents a user provided by the credential framework.
     /// </summary>
+    /// <remarks>The framework captures the values when Windows supplies the user list. The values in an instance do not change. A property is <see langword="null"/> if Windows does not supply that value. If Windows supplies a new user list, the framework creates new instances for that list.</remarks>
     public class CredentialProviderUser
     {
-        internal readonly ICredentialProviderUser User;
-        private readonly ICredentialProviderLogger logger;
-        private string qualifiedUserName;
-        private string sid;
-        private string userName;
-        private string displayName;
-        private string logonStatus;
-        private string providerId;
-
-        internal CredentialProviderUser(ICredentialProviderLoggerFactory loggerFactory, ICredentialProviderUser user)
+        internal CredentialProviderUser(
+            string directSid,
+            string qualifiedUserName,
+            string sid,
+            string userName,
+            string displayName,
+            string logonStatus,
+            string providerId)
         {
-            this.User = user;
-            this.logger = loggerFactory.CreateLogger<CredentialProviderUser>();
+            this.DirectSid = directSid;
+            this.QualifiedUserName = qualifiedUserName;
+            this.Sid = sid;
+            this.UserName = userName;
+            this.DisplayName = displayName;
+            this.LogonStatus = logonStatus;
+            this.ProviderID = providerId;
         }
+
+        internal string DirectSid { get; }
 
         /// <summary>
-        /// Gets the qualified username of the user. This name is used to pack an authentication buffer
+        /// Gets the qualified username of the user. This name is used to pack an authentication buffer.
         /// </summary>
-        public string QualifiedUserName
-        {
-            get
-            {
-                if (this.qualifiedUserName == null)
-                {
-                    this.qualifiedUserName = this.TryGetValueOrDefault(PropertyKeys.PKEY_Identity_QualifiedUserName);
-                }
-
-                return this.qualifiedUserName;
-            }
-        }
+        public string QualifiedUserName { get; }
 
         /// <summary>
-        /// Gets the SID of the user
+        /// Gets the SID of the user.
         /// </summary>
-        public string Sid
-        {
-            get
-            {
-                if (this.sid == null)
-                {
-                    this.sid = this.TryGetValueOrDefault(PropertyKeys.PKEY_Identity_PrimarySid);
-                }
-
-                return this.sid;
-            }
-        }
+        public string Sid { get; }
 
         /// <summary>
-        /// Gets the username of the user
+        /// Gets the username of the user.
         /// </summary>
-        public string UserName
-        {
-            get
-            {
-                if (this.userName == null)
-                {
-                    this.userName = this.TryGetValueOrDefault(PropertyKeys.PKEY_Identity_UserName);
-                }
-
-                return this.userName;
-            }
-        }
+        public string UserName { get; }
 
         /// <summary>
-        /// Gets the display name of the user
+        /// Gets the display name of the user.
         /// </summary>
-        public string DisplayName
-        {
-            get
-            {
-                if (this.displayName == null)
-                {
-                    this.displayName = this.TryGetValueOrDefault(PropertyKeys.PKEY_Identity_DisplayName);
-                }
-
-                return this.displayName;
-            }
-        }
+        public string DisplayName { get; }
 
         /// <summary>
-        /// Gets the logon status of the user. Does not apply to the CredUI scenario.
+        /// Gets the logon status of the user. This value does not apply to the CredUI scenario.
         /// </summary>
-        /// <remarks>For example, "Signed-in", "Locked"</remarks>
-        public string LogonStatus
-        {
-            get
-            {
-                if (this.logonStatus == null)
-                {
-                    this.logonStatus = this.TryGetValueOrDefault(PropertyKeys.PKEY_Identity_LogonStatusString);
-                }
-
-                return this.logonStatus;
-            }
-        }
+        /// <remarks>For example, "Signed-in" or "Locked".</remarks>
+        public string LogonStatus { get; }
 
         /// <summary>
-        /// The user's provider ID
+        /// Gets the user's provider ID.
         /// </summary>
-        public string ProviderID
+        public string ProviderID { get; }
+
+        internal int GetSid(out string value)
         {
-            get
-            {
-                if (this.providerId == null)
-                {
-                    this.providerId = this.TryGetValueOrDefault(PropertyKeys.PKEY_Identity_ProviderID);
-                }
-
-                return this.providerId;
-            }
-        }
-
-        private string GetValue(PropertyKey key)
-        {
-            var result = this.User.GetStringValue(key, out var value);
-
-            if (result != HRESULT.S_OK)
-            {
-                throw new COMException("Could not get user SID", result);
-            }
-
-            return value;
-        }
-
-        private string TryGetValueOrDefault(PropertyKey key)
-        {
-            try
-            {
-                return this.GetValue(key);
-            }
-            catch (Exception ex)
-            {
-                this.logger.LogError(ex, $"Unable to get property value for key {key.PropertyID}");
-            }
-
-            return null;
+            value = this.DirectSid;
+            return value == null ? HRESULT.E_FAIL : HRESULT.S_OK;
         }
     }
 }

@@ -14,7 +14,7 @@ namespace Lithnet.CredentialProvider
     {
         private readonly ICredentialProviderLogger logger;
         private ICredentialProviderEvents CredentialProviderEvents;
-        private ICredentialProviderUserArray credentialProviderUsers;
+        private IReadOnlyList<CredentialProviderUser> credentialProviderUsers;
 
         private IntPtr credentialProviderEventsAdviseContext;
         private bool notifyOnTileCollectionChange;
@@ -28,7 +28,7 @@ namespace Lithnet.CredentialProvider
         public Guid CredentialProviderId { get; private set; }
 
         /// <summary>
-        /// Gets the list of users that were supplied to the credential provider from LogonUI
+        /// Gets the stable user values captured from the most recent user list supplied by LogonUI.
         /// </summary>
         public IReadOnlyList<CredentialProviderUser> SuppliedUsers { get; private set; }
 
@@ -251,27 +251,10 @@ namespace Lithnet.CredentialProvider
             this.BuildControls();
 
             var tiles = new List<CredentialTile>();
+            List<CredentialProviderUser> users = this.GetSuppliedUsers();
 
-            var users = new List<CredentialProviderUser>();
-
-            this.credentialProviderUsers.GetCount(out var count);
-
-            for (uint i = 0; i < count; i++)
+            foreach (CredentialProviderUser credentialProviderUser in users)
             {
-                var result = this.credentialProviderUsers.GetAt(i, out var user);
-                if (result != HRESULT.S_OK)
-                {
-                    this.logger.LogError($"Could not get user at index {i}");
-                    continue;
-                }
-
-                user.GetSid(out var sid);
-
-                this.logger.LogTrace($"Got supplied user {i}: with name {user.GetQualifiedUserName()} and SID {sid}");
-
-                var credentialProviderUser = new CredentialProviderUser(this.LoggerFactory, user);
-                users.Add(credentialProviderUser);
-
                 try
                 {
                     if (this.ShouldIncludeUserTile(credentialProviderUser))
@@ -308,6 +291,16 @@ namespace Lithnet.CredentialProvider
             this.SuppliedUsers = users.AsReadOnly();
 
             return tiles;
+        }
+
+        private List<CredentialProviderUser> GetSuppliedUsers()
+        {
+            return new List<CredentialProviderUser>(this.credentialProviderUsers);
+        }
+
+        internal void SetCredentialProviderUsers(IReadOnlyList<CredentialProviderUser> users)
+        {
+            this.credentialProviderUsers = users ?? throw new ArgumentNullException(nameof(users));
         }
 
         private void SetupTiles()

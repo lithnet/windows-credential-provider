@@ -19,7 +19,7 @@ namespace Lithnet.CredentialProvider
                     return this.GenericTileDisplayMode == GenericTileDisplayMode.DisplayUnderOtherUser ? HRESULT.S_FALSE : HRESULT.E_NOTIMPL;
                 }
 
-                return this.User.User.GetSid(out sid);
+                return this.User.GetSid(out sid);
             }
             catch (Exception ex)
             {
