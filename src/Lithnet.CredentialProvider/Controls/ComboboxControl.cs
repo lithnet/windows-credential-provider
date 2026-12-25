@@ -34,12 +34,12 @@ namespace Lithnet.CredentialProvider
                 this.SelectedItemIndex = e - 1;
             }
 
-            this.Events?.DeleteFieldComboBoxItem(this.Credential, this.Id, (uint)e);
+            this.Events?.DeleteFieldComboBoxItem(this.Id, (uint)e);
         }
 
         private void ComboBoxItems_ItemAdded(object sender, string item)
         {
-            this.Events?.AppendFieldComboBoxItem(this.Credential, this.Id, item);
+            this.Events?.AppendFieldComboBoxItem(this.Id, item);
             if (this.selectedItemIndex == -1)
             {
                 this.SelectedItemIndex = 0;
@@ -62,7 +62,7 @@ namespace Lithnet.CredentialProvider
                 if (this.selectedItemIndex != value)
                 {
                     this.selectedItemIndex = value;
-                    this.Events?.SetFieldComboBoxSelectedItem(this.Credential, this.Id, (uint)this.selectedItemIndex);
+                    this.Events?.SetFieldComboBoxSelectedItem(this.Id, (uint)this.selectedItemIndex);
                     this.RaisePropertyChanged();
                     this.RaisePropertyChanged(nameof(this.SelectedItem));
                 }

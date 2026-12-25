@@ -108,13 +108,13 @@ namespace Lithnet.CredentialProvider
 
         private void UpdateBitmap()
         {
-            if (this.Credential is ICredentialProviderCredential3 && this.Events is ICredentialProviderCredentialEvents3 events3)
+            if (this.Credential is ICredentialProviderCredential3 && this.Events != null && this.Events.SupportsEvents3)
             {
                 IntPtr buffer = this.GetBitmapBuffer(out uint size);
 
                 try
                 {
-                    events3.SetFieldBitmapBuffer(this.Credential, this.Id, size, buffer);
+                    this.Events.SetFieldBitmapBuffer(this.Id, size, buffer);
                 }
                 finally
                 {
@@ -127,9 +127,9 @@ namespace Lithnet.CredentialProvider
                 return;
             }
 
-            if (this.Events is ICredentialProviderCredentialEvents2 events2)
+            if (this.Events != null && this.Events.SupportsEvents2)
             {
-                events2.SetFieldBitmap(this.Credential, this.Id, this.GetHBitmap());
+                this.Events.SetFieldBitmap(this.Id, this.GetHBitmap());
             }
         }
     }

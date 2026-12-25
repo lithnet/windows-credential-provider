@@ -20,9 +20,12 @@ namespace Lithnet.CredentialProvider
                 if (pcpce != null)
                 {
                     this.eventsUnknown = Marshal.GetIUnknownForObject(pcpce);
-                    this.Controls.AssignEvents(pcpce);
-                    this.events = pcpce;
-                    this.events2 = pcpce as ICredentialProviderCredentialEvents2;
+                    this.credentialEvents = new CredentialEvents(
+                        (ICredentialProviderCredential)this,
+                        pcpce,
+                        this is ICredentialProviderCredential3,
+                        this.logger);
+                    this.Controls.AssignEvents(this.credentialEvents);
                 }
 
                 this.OnLoad();
@@ -61,20 +64,27 @@ namespace Lithnet.CredentialProvider
 
         private void ReleaseCredentialEvents()
         {
+            CredentialEvents currentEvents = this.credentialEvents;
+            this.credentialEvents = null;
+
             try
             {
                 this.Controls.UnassignEvents();
             }
             finally
             {
-                this.events2 = null;
-                this.events = null;
-
-                if (this.eventsUnknown != IntPtr.Zero)
+                try
                 {
-                    IntPtr unknown = this.eventsUnknown;
-                    this.eventsUnknown = IntPtr.Zero;
-                    Marshal.Release(unknown);
+                    currentEvents?.Dispose();
+                }
+                finally
+                {
+                    if (this.eventsUnknown != IntPtr.Zero)
+                    {
+                        IntPtr unknown = this.eventsUnknown;
+                        this.eventsUnknown = IntPtr.Zero;
+                        Marshal.Release(unknown);
+                    }
                 }
             }
         }

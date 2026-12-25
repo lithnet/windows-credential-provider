@@ -33,7 +33,7 @@ namespace Lithnet.CredentialProvider
                 if (this.isChecked != value)
                 {
                     this.isChecked = value;
-                    this.Events?.SetFieldCheckbox(this.Credential, this.Id, value ? 1 : 0, this.Label);
+                    this.Events?.SetFieldCheckbox(this.Id, value ? 1 : 0, this.Label);
                     this.RaisePropertyChanged();
                 }
             }

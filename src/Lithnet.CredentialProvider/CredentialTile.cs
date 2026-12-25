@@ -7,13 +7,15 @@ namespace Lithnet.CredentialProvider
     /// <summary>
     /// Represents a 'v1' user credential tile that implements the minimum functionality required by the credential provider framework
     /// </summary>
-    /// <remarks>Inheriting from this class enables you to provide a v1 credential tile. V1 credential tiles were introduced in Windows Vista. These tiles are not personalized. See the Microsoft documentation on ICredentialProviderCredential for more information</remarks>
+    /// <remarks>
+    /// <para>Inheriting from this class enables you to provide a v1 credential tile. V1 credential tiles were introduced in Windows Vista. These tiles are not personalized. See the Microsoft documentation on ICredentialProviderCredential for more information.</para>
+    /// <para>After Windows calls Advise, the library sends calls that notify Windows on the thread that received Advise. A call from another thread waits for Windows to process the notification before it returns. Do not block the thread that received Advise while waiting for a background notification to finish.</para>
+    /// </remarks>
     public abstract partial class CredentialTile
     {
         private protected readonly ICredentialProviderLogger logger;
         private IntPtr eventsUnknown;
-        private protected ICredentialProviderCredentialEvents events;
-        private protected ICredentialProviderCredentialEvents2 events2;
+        private CredentialEvents credentialEvents;
         private protected ControlCollection controls;
 
         /// <summary>
@@ -101,18 +103,12 @@ namespace Lithnet.CredentialProvider
         /// <exception cref="COMException">The request to obtain the parent window HWND failed</exception>
         public IntPtr CreateParentWindowHwnd()
         {
-            if (this.events == null)
+            if (this.credentialEvents == null)
             {
                 throw new InvalidOperationException("The Advise method has not yet been called by the host");
             }
 
-            var result = this.events.OnCreatingWindow(out IntPtr phwndOwner);
-            if (result == HRESULT.S_OK)
-            {
-                return phwndOwner;
-            }
-
-            throw new COMException("Unable to obtain parent window handle", result);
+            return this.credentialEvents.CreateParentWindowHwnd();
         }
 
         /// <summary>
@@ -121,12 +117,12 @@ namespace Lithnet.CredentialProvider
         /// <exception cref="InvalidOperationException"></exception>
         public void BeginBulkFieldUpdate()
         {
-            if (this.events2 == null)
+            if (this.credentialEvents == null || !this.credentialEvents.SupportsEvents2)
             {
                 throw new InvalidOperationException("The credential provider has not provided an ICredentialProviderCredentialEvents2 interface");
             }
 
-            this.events2.BeginFieldUpdates();
+            this.credentialEvents.BeginFieldUpdates();
 
         }
 
@@ -137,12 +133,12 @@ namespace Lithnet.CredentialProvider
 
         public void EndBulkFieldUpdate()
         {
-            if (this.events2 == null)
+            if (this.credentialEvents == null || !this.credentialEvents.SupportsEvents2)
             {
                 throw new InvalidOperationException("The credential provider has not provided an ICredentialProviderCredentialEvents2 interface");
             }
 
-            this.events2.EndFieldUpdates();
+            this.credentialEvents.EndFieldUpdates();
         }
 
 

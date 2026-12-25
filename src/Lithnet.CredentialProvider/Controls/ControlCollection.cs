@@ -14,7 +14,7 @@ namespace Lithnet.CredentialProvider
         private readonly Dictionary<string, ControlBase> keyedControls = new Dictionary<string, ControlBase>(StringComparer.OrdinalIgnoreCase);
         private readonly List<ControlBase> controls = new List<ControlBase>();
 
-        private ICredentialProviderCredentialEvents events;
+        private CredentialEvents events;
         private ICredentialProviderCredential credential;
         private bool locked;
 
@@ -62,7 +62,7 @@ namespace Lithnet.CredentialProvider
             this.controls.Add(control);
         }
 
-        internal void AssignEvents(ICredentialProviderCredentialEvents events)
+        internal void AssignEvents(CredentialEvents events)
         {
             if (this.credential == null)
             {

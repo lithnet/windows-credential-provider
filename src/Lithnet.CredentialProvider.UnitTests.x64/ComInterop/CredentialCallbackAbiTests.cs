@@ -2,7 +2,9 @@ using System;
 using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Threading;
+using System.Threading.Tasks;
 using NUnit.Framework;
+using Win32PInvoke = Windows.Win32.PInvoke;
 
 namespace Lithnet.CredentialProvider.UnitTests.ComInterop
 {
@@ -94,11 +96,31 @@ namespace Lithnet.CredentialProvider.UnitTests.ComInterop
                 Assert.That(scenario.Advise(), Is.EqualTo(CredentialProviderAbi.E_FAIL));
                 Assert.That(events.ReleaseCallCount, Is.GreaterThan(releaseCallsBeforeAdvise));
 
-                scenario.Provider.Field.Label = "No callback after failed Advise";
+                SmallLabelControl field = scenario.Provider.Tile.Controls.GetControl<SmallLabelControl>("message");
+                field.Label = "No callback after failed Advise";
                 Assert.That(events.SetFieldStringCallCount, Is.EqualTo(0));
             }
 
             return events;
+        }
+
+        [Test]
+        public void UpdateAfterUnAdviseDoesNotCallReleasedEvents()
+        {
+            using (CredentialCallbackScenario scenario = new CredentialCallbackScenario(1))
+            {
+                Assert.That(scenario.Advise(), Is.EqualTo(CredentialProviderAbi.S_OK));
+
+                SmallLabelControl field = scenario.Provider.Tile.Controls.GetControl<SmallLabelControl>("message");
+                Assert.That(scenario.UnAdvise(), Is.EqualTo(CredentialProviderAbi.S_OK));
+                int callbackCount = scenario.Events.SetFieldStringCallCount;
+
+                Task update = Task.Run(() => field.Label = "Updated after UnAdvise");
+
+                Assert.That(update.Wait(TimeSpan.FromSeconds(5)), Is.True);
+                update.GetAwaiter().GetResult();
+                Assert.That(scenario.Events.SetFieldStringCallCount, Is.EqualTo(callbackCount));
+            }
         }
 
         [Test]
@@ -241,6 +263,130 @@ namespace Lithnet.CredentialProvider.UnitTests.ComInterop
             }
 
             return events;
+        }
+
+        [Test]
+        public void BackgroundEvents1UpdateRunsOnTheAdviseThread()
+        {
+            using (CredentialCallbackScenario scenario = new CredentialCallbackScenario(1))
+            {
+                uint adviseThreadId = Win32PInvoke.GetCurrentThreadId();
+                Assert.That(scenario.Advise(), Is.EqualTo(CredentialProviderAbi.S_OK));
+
+                SmallLabelControl field = scenario.Provider.Tile.Controls.GetControl<SmallLabelControl>("message");
+                uint workerThreadId = 0;
+                uint propertyChangedThreadId = 0;
+                field.PropertyChanged += (sender, args) => propertyChangedThreadId = Win32PInvoke.GetCurrentThreadId();
+
+                Task update = Task.Run(() =>
+                {
+                    workerThreadId = Win32PInvoke.GetCurrentThreadId();
+                    field.Label = "Updated from a worker thread";
+                });
+
+                WindowsMessagePump.RunUntilCompleted(update, TimeSpan.FromSeconds(5));
+
+                Assert.Multiple(() =>
+                {
+                    Assert.That(scenario.Events.SetFieldStringCallCount, Is.EqualTo(1));
+                    Assert.That(scenario.Events.LastString, Is.EqualTo("Updated from a worker thread"));
+                    Assert.That(scenario.Events.CallbackThreadIds, Is.All.EqualTo(adviseThreadId));
+                    Assert.That(propertyChangedThreadId, Is.EqualTo(workerThreadId));
+                    Assert.That(propertyChangedThreadId, Is.Not.EqualTo(adviseThreadId));
+                });
+
+                Assert.That(scenario.UnAdvise(), Is.EqualTo(CredentialProviderAbi.S_OK));
+            }
+        }
+
+        [Test]
+        public void BackgroundCreateParentWindowRunsOnTheAdviseThread()
+        {
+            using (CredentialCallbackScenario scenario = new CredentialCallbackScenario(1))
+            {
+                uint adviseThreadId = Win32PInvoke.GetCurrentThreadId();
+                Assert.That(scenario.Advise(), Is.EqualTo(CredentialProviderAbi.S_OK));
+
+                Task<IntPtr> request = Task.Run(() => scenario.Provider.Tile.CreateParentWindowHwnd());
+
+                WindowsMessagePump.RunUntilCompleted(request, TimeSpan.FromSeconds(5));
+
+                Assert.Multiple(() =>
+                {
+                    Assert.That(request.GetAwaiter().GetResult(), Is.EqualTo(IntPtr.Zero));
+                    Assert.That(scenario.Events.CallbackNames, Is.EqualTo(new[] { "OnCreatingWindow" }));
+                    Assert.That(scenario.Events.CallbackThreadIds, Is.All.EqualTo(adviseThreadId));
+                });
+
+                Assert.That(scenario.UnAdvise(), Is.EqualTo(CredentialProviderAbi.S_OK));
+            }
+        }
+
+        [Test]
+        public void BackgroundEvents2BatchRunsOnTheAdviseThreadInOrder()
+        {
+            using (CredentialCallbackScenario scenario = new CredentialCallbackScenario(2))
+            {
+                uint adviseThreadId = Win32PInvoke.GetCurrentThreadId();
+                Assert.That(scenario.Advise(), Is.EqualTo(CredentialProviderAbi.S_OK));
+
+                SmallLabelControl field = scenario.Provider.Tile.Controls.GetControl<SmallLabelControl>("message");
+                Task update = Task.Run(() =>
+                {
+                    scenario.Provider.Tile.BeginBulkFieldUpdate();
+                    field.Options = FieldOptions.Email;
+                    scenario.Provider.Tile.EndBulkFieldUpdate();
+                });
+
+                WindowsMessagePump.RunUntilCompleted(update, TimeSpan.FromSeconds(5));
+
+                Assert.Multiple(() =>
+                {
+                    Assert.That(scenario.Events.BeginFieldUpdatesCallCount, Is.EqualTo(1));
+                    Assert.That(scenario.Events.SetFieldOptionsCallCount, Is.EqualTo(1));
+                    Assert.That(scenario.Events.EndFieldUpdatesCallCount, Is.EqualTo(1));
+                    Assert.That(
+                        scenario.Events.CallbackNames,
+                        Is.EqualTo(new[] { "BeginFieldUpdates", "SetFieldOptions", "EndFieldUpdates" }));
+                    Assert.That(scenario.Events.CallbackThreadIds, Has.Length.EqualTo(3));
+                    Assert.That(scenario.Events.CallbackThreadIds, Is.All.EqualTo(adviseThreadId));
+                });
+
+                Assert.That(scenario.UnAdvise(), Is.EqualTo(CredentialProviderAbi.S_OK));
+            }
+        }
+
+        [Test]
+        public void BackgroundEvents3BitmapBufferRunsOnTheAdviseThread()
+        {
+            using (CredentialCallbackScenario scenario = new CredentialCallbackScenario(3))
+            {
+                uint adviseThreadId = Win32PInvoke.GetCurrentThreadId();
+                Assert.That(scenario.Advise(), Is.EqualTo(CredentialProviderAbi.S_OK));
+
+                CredentialProviderLogoControl logo = scenario.Provider.Tile.Controls.GetControl<CredentialProviderLogoControl>("logo");
+
+                using (Bitmap bitmap = new Bitmap(2, 2))
+                {
+                    bitmap.SetPixel(0, 0, Color.Transparent);
+                    bitmap.SetPixel(1, 0, Color.Red);
+
+                    Task update = Task.Run(() => logo.Bitmap = bitmap);
+                    WindowsMessagePump.RunUntilCompleted(update, TimeSpan.FromSeconds(5));
+                }
+
+                byte[] buffer = scenario.Events.LastBitmapBuffer;
+
+                Assert.Multiple(() =>
+                {
+                    Assert.That(scenario.Events.SetFieldBitmapBufferCallCount, Is.EqualTo(1));
+                    Assert.That(buffer, Is.Not.Null);
+                    Assert.That(buffer.Length, Is.GreaterThan(8));
+                    Assert.That(scenario.Events.CallbackThreadIds, Is.All.EqualTo(adviseThreadId));
+                });
+
+                Assert.That(scenario.UnAdvise(), Is.EqualTo(CredentialProviderAbi.S_OK));
+            }
         }
 
         private static void AssertLifetimePhases(RawCredentialEvents events, int beforeAdvise, int afterAdvise, int duringUpdate, int afterUnAdvise, int releaseCallsBeforeUnAdvise)

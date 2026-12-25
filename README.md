@@ -192,6 +192,14 @@ public class MyTile : CredentialTile2
 
 * Build your project and you have a functional credential provider!
 
+## Updating controls from background threads
+
+After Windows calls `Advise`, you can update a control from a background thread. The library sends the related UI notification on the thread that received `Advise`, and the update waits for Windows to process that notification before it returns.
+
+Do not block the thread that received `Advise` while you wait for a background update to finish. The background update must return to that thread to complete, so blocking it causes a deadlock.
+
+The control's `PropertyChanged` event still runs on the thread that changed the property. Use the synchronization required by any other state that your event handler accesses.
+
 ## Bitmap transparency
 
 `CredentialProviderLogoControl` and `UserTileControl` both accept a `Bitmap`. The tile base class controls how Windows receives images that contain transparent or partially transparent pixels.

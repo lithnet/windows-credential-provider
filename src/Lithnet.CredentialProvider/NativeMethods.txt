@@ -3,5 +3,16 @@ OpenProcess
 WTSQueryUserToken 
 GetTokenInformation
 CloseHandle
+CreateWindowEx
+DefWindowProc
+DispatchMessage
+DestroyWindow
 DuplicateHandle
 GetFileSizeEx
+GetCurrentThreadId
+GetModuleHandle
+PeekMessage
+PostMessage
+RegisterClass
+TranslateMessage
+UnregisterClass

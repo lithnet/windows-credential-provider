@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Threading;
+using Win32PInvoke = Windows.Win32.PInvoke;
 
 namespace Lithnet.CredentialProvider.UnitTests.ComInterop
 {
@@ -11,6 +12,8 @@ namespace Lithnet.CredentialProvider.UnitTests.ComInterop
         private static readonly HashSet<RawCredentialEvents> Registry = new HashSet<RawCredentialEvents>();
 
         private readonly object observationLock = new object();
+        private readonly List<string> callbackNames = new List<string>();
+        private readonly List<uint> callbackThreadIds = new List<uint>();
         private readonly int maximumVersion;
         private readonly RawQueryInterfaceDelegate queryInterfaceDelegate;
         private readonly RawReferenceDelegate addRefDelegate;
@@ -192,6 +195,28 @@ namespace Lithnet.CredentialProvider.UnitTests.ComInterop
             }
         }
 
+        public uint[] CallbackThreadIds
+        {
+            get
+            {
+                lock (this.observationLock)
+                {
+                    return this.callbackThreadIds.ToArray();
+                }
+            }
+        }
+
+        public string[] CallbackNames
+        {
+            get
+            {
+                lock (this.observationLock)
+                {
+                    return this.callbackNames.ToArray();
+                }
+            }
+        }
+
         public void Dispose()
         {
             if (Interlocked.Exchange(ref this.ownerReferenceReleased, 1) == 0)
@@ -312,6 +337,8 @@ namespace Lithnet.CredentialProvider.UnitTests.ComInterop
         {
             try
             {
+                this.RecordCallback("SetFieldString");
+
                 lock (this.observationLock)
                 {
                     this.lastCredential = credential;
@@ -330,18 +357,22 @@ namespace Lithnet.CredentialProvider.UnitTests.ComInterop
 
         private int BeginFieldUpdates(IntPtr instance)
         {
+            this.RecordCallback("BeginFieldUpdates");
             Interlocked.Increment(ref this.beginFieldUpdatesCallCount);
             return CredentialProviderAbi.S_OK;
         }
 
         private int EndFieldUpdates(IntPtr instance)
         {
+            this.RecordCallback("EndFieldUpdates");
             Interlocked.Increment(ref this.endFieldUpdatesCallCount);
             return CredentialProviderAbi.S_OK;
         }
 
         private int SetFieldOptions(IntPtr instance, IntPtr credential, uint fieldId, uint value)
         {
+            this.RecordCallback("SetFieldOptions");
+
             lock (this.observationLock)
             {
                 this.lastCredential = credential;
@@ -357,6 +388,8 @@ namespace Lithnet.CredentialProvider.UnitTests.ComInterop
         {
             try
             {
+                this.RecordCallback("SetFieldBitmapBuffer");
+
                 if (returnValue == IntPtr.Zero)
                 {
                     return RawCredentialEventAbi.E_POINTER;
@@ -389,23 +422,36 @@ namespace Lithnet.CredentialProvider.UnitTests.ComInterop
 
         private int FieldUIntStub(IntPtr instance, IntPtr credential, uint fieldId, uint value)
         {
+            this.RecordCallback("FieldUInt");
             return CredentialProviderAbi.S_OK;
         }
 
         private int FieldPointerStub(IntPtr instance, IntPtr credential, uint fieldId, IntPtr value)
         {
+            this.RecordCallback("FieldPointer");
             return CredentialProviderAbi.S_OK;
         }
 
         private int FieldCheckboxStub(IntPtr instance, IntPtr credential, uint fieldId, int isChecked, IntPtr label)
         {
+            this.RecordCallback("FieldCheckbox");
             return CredentialProviderAbi.S_OK;
         }
 
         private int OnCreatingWindow(IntPtr instance, out IntPtr ownerWindow)
         {
+            this.RecordCallback("OnCreatingWindow");
             ownerWindow = IntPtr.Zero;
             return CredentialProviderAbi.S_OK;
+        }
+
+        private void RecordCallback(string callbackName)
+        {
+            lock (this.observationLock)
+            {
+                this.callbackNames.Add(callbackName);
+                this.callbackThreadIds.Add(Win32PInvoke.GetCurrentThreadId());
+            }
         }
 
         private void FreeNativeMemory()

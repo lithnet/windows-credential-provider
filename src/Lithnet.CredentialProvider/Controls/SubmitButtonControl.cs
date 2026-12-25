@@ -40,7 +40,7 @@ namespace Lithnet.CredentialProvider
             set
             {
                 this.adjacentToControl = value;
-                this.Events?.SetFieldSubmitButton(this.Credential, this.Id, this.adjacentToControl.Id);
+                this.Events?.SetFieldSubmitButton(this.Id, this.adjacentToControl.Id);
                 this.RaisePropertyChanged();
             }
         }

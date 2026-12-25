@@ -9,6 +9,7 @@ namespace Lithnet.CredentialProvider
     /// <summary>
     /// Represents the base of all control types
     /// </summary>
+    /// <remarks>After Windows calls Advise, the library sends UI notifications caused by control updates on the thread that received Advise. An update from another thread waits for Windows to process the notification before it returns. The <see cref="PropertyChanged"/> event runs on the thread that changed the property.</remarks>
     public abstract class ControlBase : INotifyPropertyChanged
     {
         private static uint fieldIdCounter;
@@ -62,7 +63,7 @@ namespace Lithnet.CredentialProvider
             this.Credential = credential;
         }
 
-        internal void AssignEvents(ICredentialProviderCredentialEvents events)
+        internal void AssignEvents(CredentialEvents events)
         {
             this.Events = events;
         }
@@ -72,7 +73,7 @@ namespace Lithnet.CredentialProvider
             this.Events = null;
         }
 
-        internal ICredentialProviderCredentialEvents Events { get; private set; }
+        internal CredentialEvents Events { get; private set; }
 
         internal ICredentialProviderCredential Credential { get; private set; }
 
@@ -105,7 +106,7 @@ namespace Lithnet.CredentialProvider
                     if (this.Type != FieldType.PasswordText &&
                         this.Type != FieldType.EditText)
                     {
-                        this.Events?.SetFieldString(this.Credential, this.Id, Marshal.StringToCoTaskMemUni(this.label));
+                        this.Events?.SetFieldString(this.Id, Marshal.StringToCoTaskMemUni(this.label));
                     }
 
                     this.RaisePropertyChanged();
@@ -132,10 +133,7 @@ namespace Lithnet.CredentialProvider
                 {
                     this.options = value;
 
-                    if (this.Events is ICredentialProviderCredentialEvents2 e)
-                    {
-                        e.SetFieldOptions(this.Credential, this.Id, this.options);
-                    }
+                    this.Events?.SetFieldOptions(this.Id, this.options);
 
                     this.RaisePropertyChanged();
                 }
@@ -157,7 +155,7 @@ namespace Lithnet.CredentialProvider
                 {
                     this.state = value;
 
-                    this.Events?.SetFieldState(this.Credential, this.Id, this.state);
+                    this.Events?.SetFieldState(this.Id, this.state);
                     this.RaisePropertyChanged();
                 }
             }
@@ -174,7 +172,7 @@ namespace Lithnet.CredentialProvider
                 if (this.interactiveState != value)
                 {
                     this.interactiveState = value;
-                    this.Events?.SetFieldInteractiveState(this.Credential, this.Id, this.interactiveState);
+                    this.Events?.SetFieldInteractiveState(this.Id, this.interactiveState);
                     this.RaisePropertyChanged();
                 }
             }

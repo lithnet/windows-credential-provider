@@ -40,11 +40,11 @@ namespace Lithnet.CredentialProvider
                     {
                         var ptr = Marshal.SecureStringToCoTaskMemUnicode(this.password);
                         this.logger.LogWarningDebug($"0x:{ptr.ToString("X16")} - CONTROL: Created ptr for outgoing SetFieldString");
-                        this.Events?.SetFieldString(this.Credential, this.Id, ptr);
+                        this.Events?.SetFieldString(this.Id, ptr);
                     }
                     else
                     {
-                        this.Events?.SetFieldString(this.Credential, this.Id, IntPtr.Zero);
+                        this.Events?.SetFieldString(this.Id, IntPtr.Zero);
                     }
 
                     this.RaisePropertyChanged(nameof(this.Password));
