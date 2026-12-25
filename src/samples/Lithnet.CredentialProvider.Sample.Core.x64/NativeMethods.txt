@@ -1,0 +1,4 @@
+CoGetApartmentType
+GetCurrentThreadId
+GetWindowThreadProcessId
+PostMessage
