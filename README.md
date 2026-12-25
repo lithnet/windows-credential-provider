@@ -192,6 +192,12 @@ public class MyTile : CredentialTile2
 
 * Build your project and you have a functional credential provider!
 
+## Updating controls after initialization
+
+The library calls a tile's `OnLoad` method on the thread that receives the host's credential event callback. Windows requires later credential event calls to remain on that thread.
+
+After initialization, a control property setter can notify the host immediately. Update controls only on the thread on which `OnLoad` ran. If work completes on another thread, return the result to that thread before you change a control. The same rule applies to `CreateParentWindowHwnd`, `BeginBulkFieldUpdate`, and `EndBulkFieldUpdate`.
+
 ## Bitmap transparency
 
 `CredentialProviderLogoControl` and `UserTileControl` both accept a `Bitmap`. The tile base class controls how Windows receives images that contain transparent or partially transparent pixels.

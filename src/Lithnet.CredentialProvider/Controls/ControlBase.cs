@@ -9,6 +9,9 @@ namespace Lithnet.CredentialProvider
     /// <summary>
     /// Represents the base of all control types
     /// </summary>
+    /// <remarks>
+    /// After the host advises a tile, changes to properties that update a displayed field call the host immediately. Make these changes only on the thread on which <see cref="CredentialTile.OnLoad"/> ran. If work completes on another thread, return the result to that thread before changing a control.
+    /// </remarks>
     public abstract class ControlBase : INotifyPropertyChanged
     {
         private static uint fieldIdCounter;

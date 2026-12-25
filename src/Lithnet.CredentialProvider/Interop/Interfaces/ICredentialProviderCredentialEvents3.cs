@@ -82,6 +82,8 @@ namespace Lithnet.CredentialProvider.Interop
         /// <param name="imageBufferSize">The image buffer size</param>
         /// <param name="pImageBuffer">A pointer to the image buffer</param>
         /// <returns>If this method succeeds, it returns S_OK. Otherwise, it returns an HRESULT error code.</returns>
+        [MethodImpl(MethodImplOptions.PreserveSig | MethodImplOptions.InternalCall)]
+        [return: MarshalAs(UnmanagedType.Error)]
         int SetFieldBitmapBuffer([MarshalAs(UnmanagedType.Interface)][In] ICredentialProviderCredential pcpc, uint fieldID, uint imageBufferSize, IntPtr pImageBuffer);
     }
 }

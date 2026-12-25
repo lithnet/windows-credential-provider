@@ -96,6 +96,7 @@ namespace Lithnet.CredentialProvider
         /// <summary>
         /// Gets the HWND of the parent of the credential provider, and notifies LogonUI or CredUI that we need to create a Window
         /// </summary>
+        /// <remarks>Call this method only on the thread on which <see cref="OnLoad"/> ran.</remarks>
         /// <returns>A HWND to the parentobject</returns>
         /// <exception cref="InvalidOperationException">The method was called before the host has advised that is ready to provide events</exception>
         /// <exception cref="COMException">The request to obtain the parent window HWND failed</exception>
@@ -118,6 +119,7 @@ namespace Lithnet.CredentialProvider
         /// <summary>
         /// Indicates to the host that multiple fields will be updated and that it should delay updating the UI until <see cref="EndBulkFieldUpdate"/> is called.
         /// </summary>
+        /// <remarks>Call this method only on the thread on which <see cref="OnLoad"/> ran.</remarks>
         /// <exception cref="InvalidOperationException"></exception>
         public void BeginBulkFieldUpdate()
         {
@@ -133,6 +135,7 @@ namespace Lithnet.CredentialProvider
         /// <summary>
         /// Indicates to the host that the bulk update to fields has completed, and it can now update the UI according to the new values
         /// </summary>
+        /// <remarks>Call this method only on the thread on which <see cref="OnLoad"/> ran.</remarks>
         /// <exception cref="InvalidOperationException"></exception>
 
         public void EndBulkFieldUpdate()
@@ -149,6 +152,7 @@ namespace Lithnet.CredentialProvider
         /// <summary>
         /// This method is called when the credential provider tile is initialized. Override this method to perform any initialization tasks
         /// </summary>
+        /// <remarks>The library invokes this method on the thread that receives the host's credential event callback. Keep all later credential event calls on this thread. If work completes on another thread, return the result to this thread before changing a control.</remarks>
         public virtual void OnLoad() { }
 
         /// <summary>

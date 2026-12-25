@@ -47,7 +47,6 @@ namespace Lithnet.CredentialProvider.UnitTests.ComInterop
         private uint lastUIntValue;
         private string lastString;
         private byte[] lastBitmapBuffer;
-        private bool bitmapBufferReturnValuePointerWasPresent;
 
         public RawCredentialEvents(int maximumVersion)
         {
@@ -177,17 +176,6 @@ namespace Lithnet.CredentialProvider.UnitTests.ComInterop
                 lock (this.observationLock)
                 {
                     return this.lastBitmapBuffer == null ? null : (byte[])this.lastBitmapBuffer.Clone();
-                }
-            }
-        }
-
-        public bool BitmapBufferReturnValuePointerWasPresent
-        {
-            get
-            {
-                lock (this.observationLock)
-                {
-                    return this.bitmapBufferReturnValuePointerWasPresent;
                 }
             }
         }
@@ -353,29 +341,21 @@ namespace Lithnet.CredentialProvider.UnitTests.ComInterop
             return CredentialProviderAbi.S_OK;
         }
 
-        private int SetFieldBitmapBuffer(IntPtr instance, IntPtr credential, uint fieldId, uint imageBufferSize, IntPtr imageBuffer, IntPtr returnValue)
+        private int SetFieldBitmapBuffer(IntPtr instance, IntPtr credential, uint fieldId, uint imageBufferSize, IntPtr imageBuffer)
         {
             try
             {
-                if (returnValue == IntPtr.Zero)
-                {
-                    return RawCredentialEventAbi.E_POINTER;
-                }
-
                 byte[] buffer = new byte[checked((int)imageBufferSize)];
                 if (buffer.Length > 0)
                 {
                     Marshal.Copy(imageBuffer, buffer, 0, buffer.Length);
                 }
 
-                Marshal.WriteInt32(returnValue, CredentialProviderAbi.S_OK);
-
                 lock (this.observationLock)
                 {
                     this.lastCredential = credential;
                     this.lastFieldId = fieldId;
                     this.lastBitmapBuffer = buffer;
-                    this.bitmapBufferReturnValuePointerWasPresent = true;
                 }
 
                 Interlocked.Increment(ref this.setFieldBitmapBufferCallCount);

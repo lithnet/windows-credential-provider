@@ -228,7 +228,6 @@ namespace Lithnet.CredentialProvider.UnitTests.ComInterop
                     Assert.That(buffer[5], Is.EqualTo(0x0A));
                     Assert.That(buffer[6], Is.EqualTo(0x1A));
                     Assert.That(buffer[7], Is.EqualTo(0x0A));
-                    Assert.That(scenario.Events.BitmapBufferReturnValuePointerWasPresent, Is.True);
                     Assert.That(scenario.Events.Events2QueryCount, Is.GreaterThan(0));
                     Assert.That(scenario.Events.Events3QueryCount, Is.GreaterThan(0));
                 });
