@@ -1,4 +1,5 @@
 ﻿using System.Runtime.InteropServices;
+using Windows.Win32.Foundation;
 
 namespace Lithnet.CredentialProvider.Interop
 {
@@ -10,6 +11,6 @@ namespace Lithnet.CredentialProvider.Interop
         public LsaStringUni Username;
         public LsaStringUni Password;
 
-        public long LoginId;
+        public LUID LogonId;
     }
 }

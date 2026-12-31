@@ -5,3 +5,4 @@ GetTokenInformation
 CloseHandle
 DuplicateHandle
 GetFileSizeEx
+LUID
