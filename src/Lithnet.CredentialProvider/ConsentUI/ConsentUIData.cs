@@ -66,6 +66,8 @@ namespace Lithnet.CredentialProvider
 
         private protected ConsentUIData(IntPtr pData, int expectedSize)
         {
+            ThrowOnSizeLessThanHeader(expectedSize);
+
             this.rawData = GetRawBytes(pData, expectedSize);
 
             this.header = Marshal.PtrToStructure<ConsentUIStructureHeaderBase>(pData);
@@ -88,8 +90,10 @@ namespace Lithnet.CredentialProvider
         /// <exception cref="Win32Exception">Thrown when the user's token could not be obtained from the session information</exception>
         public WindowsIdentity GetWindowsIdentity()
         {
-            var duplicatedToken = DuplicateHandleInternal(this.header.hToken);
-            return new WindowsIdentity(duplicatedToken.DangerousGetHandle());
+            using (var duplicatedToken = DuplicateHandleInternal(this.header.hToken))
+            {
+                return new WindowsIdentity(duplicatedToken.DangerousGetHandle());
+            }
         }
 
         /// <summary>
@@ -107,15 +111,60 @@ namespace Lithnet.CredentialProvider
         /// <param name="pData">A pointer to the start of the data structure</param>
         /// <param name="offset">The position from the start of the data structure where the string starts</param>
         /// <returns>A string containing all characters from the given offset up to the first null character found</returns>
+        /// <exception cref="InvalidDataException">Thrown when the offset is outside the data structure, or the string is not null-terminated within the data structure</exception>
         private protected string GetStringValueIfValid(IntPtr pData, int offset)
         {
             if (offset > 0)
             {
                 this.ThrowOnInvalidOffset(offset);
-                return Marshal.PtrToStringUni(IntPtr.Add(pData, offset));
+
+                int maxLength = (this.header.Size - offset) / sizeof(char);
+                IntPtr pString = IntPtr.Add(pData, offset);
+
+                for (int i = 0; i < maxLength; i++)
+                {
+                    if (Marshal.ReadInt16(pString, i * sizeof(char)) == 0)
+                    {
+                        return Marshal.PtrToStringUni(pString, i);
+                    }
+                }
+
+                throw new InvalidDataException($"The string at offset {offset} is not null-terminated within the data structure size {this.header.Size}");
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// Reads the type-specific structure that immediately follows the header
+        /// </summary>
+        /// <typeparam name="T">The type of the structure to read</typeparam>
+        /// <param name="pData">A pointer to the start of the data structure</param>
+        /// <returns>The structure read from the data</returns>
+        /// <exception cref="InvalidDataException">Thrown when the data structure is too small to contain the header and the requested structure</exception>
+        private protected T ReadBodyStructure<T>(IntPtr pData) where T : struct
+        {
+            int requiredSize = HeaderSize + Marshal.SizeOf<T>();
+
+            if (requiredSize > this.header.Size)
+            {
+                throw new InvalidDataException($"The size of the data structure {this.header.Size} is less than the required size {requiredSize}");
+            }
+
+            return Marshal.PtrToStructure<T>(IntPtr.Add(pData, HeaderSize));
+        }
+
+        /// <summary>
+        /// Throws an exception if the given size is too small to contain the data structure header
+        /// </summary>
+        /// <param name="size">The size of the data structure</param>
+        /// <exception cref="InvalidDataException">Thrown when the size is less than the header size</exception>
+        private static void ThrowOnSizeLessThanHeader(int size)
+        {
+            if (size < HeaderSize)
+            {
+                throw new InvalidDataException($"The size of the data structure {size} is less than the expected header size {HeaderSize}");
+            }
         }
 
         /// <summary>
@@ -138,9 +187,16 @@ namespace Lithnet.CredentialProvider
         /// <returns>A ConsentUIData object</returns>
         public static ConsentUIData GetConsentUIData(byte[] consentUIDataStructure)
         {
-            SafeHGlobalHandle pData = SafeHGlobalHandle.AllocHGlobal(consentUIDataStructure.Length);
-            Marshal.Copy(consentUIDataStructure, 0, pData.ToIntPtr(), consentUIDataStructure.Length);
-            return CreateInstance(pData.ToIntPtr(), consentUIDataStructure.Length);
+            if (consentUIDataStructure == null)
+            {
+                throw new ArgumentNullException(nameof(consentUIDataStructure));
+            }
+
+            using (SafeHGlobalHandle pData = SafeHGlobalHandle.AllocHGlobal(consentUIDataStructure.Length))
+            {
+                Marshal.Copy(consentUIDataStructure, 0, pData.ToIntPtr(), consentUIDataStructure.Length);
+                return CreateInstance(pData.ToIntPtr(), consentUIDataStructure.Length);
+            }
         }
 
         /// <summary>
@@ -149,8 +205,10 @@ namespace Lithnet.CredentialProvider
         /// <returns>A ConsentUIData object</returns>
         public static ConsentUIData GetConsentUIData()
         {
-            var pData = GetConsentUIData(out int structSize);
-            return ConsentUIData.CreateInstance(pData.ToIntPtr(), structSize);
+            using (var pData = GetConsentUIData(out int structSize))
+            {
+                return ConsentUIData.CreateInstance(pData.ToIntPtr(), structSize);
+            }
         }
 
         /// <summary>
@@ -176,8 +234,10 @@ namespace Lithnet.CredentialProvider
         /// <returns>A byte array</returns>
         public static byte[] GetConsentUIDataRawBytes()
         {
-            var pData = GetConsentUIData(out int structSize);
-            return GetRawBytes(pData.ToIntPtr(), structSize);
+            using (var pData = GetConsentUIData(out int structSize))
+            {
+                return GetRawBytes(pData.ToIntPtr(), structSize);
+            }
         }
 
         /// <summary>
@@ -265,22 +325,31 @@ namespace Lithnet.CredentialProvider
             SafeHGlobalHandle pData = SafeHGlobalHandle.AllocHGlobal(size);
             var pAddress = new IntPtr(address);
 
-            SafeFileHandle hProcess = OpenProcessHandle(processId, PROCESS_ACCESS_RIGHTS.PROCESS_VM_READ);
-
-            unsafe
+            try
             {
-                nuint numberOfBytesRead = 0;
-
-                if (!NativeMethods.ReadProcessMemory(hProcess, pAddress.ToPointer(), pData.ToIntPtr().ToPointer(), (nuint)size, &numberOfBytesRead))
+                using (SafeFileHandle hProcess = OpenProcessHandle(processId, PROCESS_ACCESS_RIGHTS.PROCESS_VM_READ))
                 {
-                    int error = Marshal.GetLastWin32Error();
-                    throw new Win32Exception(error, $"Unable to read memory from process {processId}");
-                }
+                    unsafe
+                    {
+                        nuint numberOfBytesRead = 0;
 
-                if (numberOfBytesRead != (nuint)size)
-                {
-                    throw new InvalidDataException($"Bytes read from memory {numberOfBytesRead} was not the expected structure size {size}");
+                        if (!NativeMethods.ReadProcessMemory(hProcess, pAddress.ToPointer(), pData.ToIntPtr().ToPointer(), (nuint)size, &numberOfBytesRead))
+                        {
+                            int error = Marshal.GetLastWin32Error();
+                            throw new Win32Exception(error, $"Unable to read memory from process {processId}");
+                        }
+
+                        if (numberOfBytesRead != (nuint)size)
+                        {
+                            throw new InvalidDataException($"Bytes read from memory {numberOfBytesRead} was not the expected structure size {size}");
+                        }
+                    }
                 }
+            }
+            catch
+            {
+                pData.Dispose();
+                throw;
             }
 
             return pData;
@@ -314,6 +383,8 @@ namespace Lithnet.CredentialProvider
         /// <exception cref="InvalidDataException">Thrown when the size of the expected data structure does not match the size reported in the structure itself</exception>
         private static ConsentUIData CreateInstance(IntPtr pData, int expectedSize)
         {
+            ThrowOnSizeLessThanHeader(expectedSize);
+
             var sizeReportedInStructure = Marshal.ReadInt32(pData, 0);
 
             if (sizeReportedInStructure != expectedSize)
@@ -345,15 +416,17 @@ namespace Lithnet.CredentialProvider
         {
             commandLineArgs ??= GetConsentUICommandLineArgs();
 
-            var processHandle = OpenProcessHandle(commandLineArgs.AppInfoProcessId, PROCESS_ACCESS_RIGHTS.PROCESS_DUP_HANDLE);
-            SafeFileHandle t = new(handle, false);
-
-            if (!NativeMethods.DuplicateHandle(processHandle, t, Process.GetCurrentProcess().SafeHandle, out var duplicatedToken, 0, false, DUPLICATE_HANDLE_OPTIONS.DUPLICATE_SAME_ACCESS))
+            using (var processHandle = OpenProcessHandle(commandLineArgs.AppInfoProcessId, PROCESS_ACCESS_RIGHTS.PROCESS_DUP_HANDLE))
             {
-                throw new Win32Exception(Marshal.GetLastWin32Error(), "Unable to duplicate the handle");
-            }
+                SafeFileHandle t = new(handle, false);
 
-            return duplicatedToken;
+                if (!NativeMethods.DuplicateHandle(processHandle, t, Process.GetCurrentProcess().SafeHandle, out var duplicatedToken, 0, false, DUPLICATE_HANDLE_OPTIONS.DUPLICATE_SAME_ACCESS))
+                {
+                    throw new Win32Exception(Marshal.GetLastWin32Error(), "Unable to duplicate the handle");
+                }
+
+                return duplicatedToken;
+            }
         }
     }
 }
