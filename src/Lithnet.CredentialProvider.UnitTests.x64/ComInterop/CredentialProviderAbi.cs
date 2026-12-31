@@ -18,6 +18,8 @@ namespace Lithnet.CredentialProvider.UnitTests.ComInterop
 
         public const int SetSerializationSlot = 4;
 
+        public const int ProviderUnAdviseSlot = 6;
+
         public const int GetFieldDescriptorCountSlot = 7;
 
         public const int GetFieldDescriptorAtSlot = 8;

@@ -94,6 +94,7 @@ namespace Lithnet.CredentialProvider
                 }
 
                 this.OnUnload();
+                this.ClearInboundSerialization();
 
                 return HRESULT.S_OK;
             }

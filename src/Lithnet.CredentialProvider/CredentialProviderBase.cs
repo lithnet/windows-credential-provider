@@ -70,7 +70,7 @@ namespace Lithnet.CredentialProvider
         /// Provides access to the serialized input data provided by CredUI
         /// </summary>
         /// <remarks>
-        /// The serialized data is copied into memory owned by the credential provider when it is received. <see cref="CredentialSerialization.SerializationData"/> remains valid until the next serialization is received or the credential provider is released, at which point the memory is zeroed and freed. Copy the data if it is needed beyond that point.
+        /// The serialized data is copied into memory owned by the credential provider when it is received. <see cref="CredentialSerialization.SerializationData"/> remains valid until the next serialization is received, the credential provider is unadvised after <see cref="OnUnload"/> returns, or the credential provider is released, at which point the memory is zeroed and freed. Copy the data if it is needed beyond that point.
         /// </remarks>
         public CredentialSerialization InboundSerialization { get; private set; }
 
@@ -283,6 +283,15 @@ namespace Lithnet.CredentialProvider
             }
 
             return copy;
+        }
+
+        private void ClearInboundSerialization()
+        {
+            lock (this.inboundSerializationLock)
+            {
+                this.ReleaseInboundSerializationBuffer();
+                this.InboundSerialization = default(CredentialSerialization);
+            }
         }
 
         private void ReleaseInboundSerializationBuffer()
