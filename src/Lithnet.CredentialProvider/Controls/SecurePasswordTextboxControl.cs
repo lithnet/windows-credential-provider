@@ -36,15 +36,28 @@ namespace Lithnet.CredentialProvider
                 if (this.password != value)
                 {
                     this.password = value;
-                    if (this.password?.Length > 0)
+                    using (SecureString snapshot = value?.Copy())
                     {
-                        var ptr = Marshal.SecureStringToCoTaskMemUnicode(this.password);
-                        this.logger.LogWarningDebug($"0x:{ptr.ToString("X16")} - CONTROL: Created ptr for outgoing SetFieldString");
-                        this.Events?.SetFieldString(this.Credential, this.Id, ptr);
-                    }
-                    else
-                    {
-                        this.Events?.SetFieldString(this.Credential, this.Id, IntPtr.Zero);
+                        if (snapshot?.Length > 0)
+                        {
+                            var byteCount = (uint)((snapshot.Length + 1) * sizeof(char));
+                            var ptr = Marshal.SecureStringToCoTaskMemUnicode(snapshot);
+
+                            try
+                            {
+                                this.logger.LogWarningDebug($"0x:{ptr.ToString("X16")} - CONTROL: Created ptr for outgoing SetFieldString");
+                                this.Events?.SetFieldString(this.Credential, this.Id, ptr);
+                            }
+                            finally
+                            {
+                                PInvoke.SecureZeroMemory(ptr, byteCount);
+                                Marshal.FreeCoTaskMem(ptr);
+                            }
+                        }
+                        else
+                        {
+                            this.Events?.SetFieldString(this.Credential, this.Id, IntPtr.Zero);
+                        }
                     }
 
                     this.RaisePropertyChanged(nameof(this.Password));
