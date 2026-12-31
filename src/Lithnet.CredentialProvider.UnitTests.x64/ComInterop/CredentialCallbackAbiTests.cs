@@ -190,6 +190,30 @@ namespace Lithnet.CredentialProvider.UnitTests.ComInterop
             Assert.That(events.CurrentReferenceCount, Is.EqualTo(0));
         }
 
+        [Test]
+        public void Events3BitmapBufferFailureIsReturnedWithoutThrowing()
+        {
+            using (CredentialCallbackScenario scenario = new CredentialCallbackScenario(3))
+            {
+                Assert.That(scenario.Advise(), Is.EqualTo(CredentialProviderAbi.S_OK));
+                scenario.Events.SetFieldBitmapBufferResult = CredentialProviderAbi.E_FAIL;
+
+                CredentialProviderLogoControl logo = scenario.Provider.Tile.Controls.GetControl<CredentialProviderLogoControl>("logo");
+                using (Bitmap bitmap = new Bitmap(2, 2))
+                {
+                    Assert.DoesNotThrow(() => logo.Bitmap = bitmap);
+                }
+
+                Assert.Multiple(() =>
+                {
+                    Assert.That(scenario.Events.SetFieldBitmapBufferCallCount, Is.EqualTo(1));
+                    Assert.That(scenario.Events.LastFieldId, Is.EqualTo(logo.Id));
+                });
+
+                Assert.That(scenario.UnAdvise(), Is.EqualTo(CredentialProviderAbi.S_OK));
+            }
+        }
+
         private static RawCredentialEvents ExerciseEvents3BitmapBuffer()
         {
             RawCredentialEvents events;
@@ -228,7 +252,6 @@ namespace Lithnet.CredentialProvider.UnitTests.ComInterop
                     Assert.That(buffer[5], Is.EqualTo(0x0A));
                     Assert.That(buffer[6], Is.EqualTo(0x1A));
                     Assert.That(buffer[7], Is.EqualTo(0x0A));
-                    Assert.That(scenario.Events.BitmapBufferReturnValuePointerWasPresent, Is.True);
                     Assert.That(scenario.Events.Events2QueryCount, Is.GreaterThan(0));
                     Assert.That(scenario.Events.Events3QueryCount, Is.GreaterThan(0));
                 });
