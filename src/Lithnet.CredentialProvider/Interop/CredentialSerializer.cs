@@ -2,6 +2,7 @@
 using System.Runtime.InteropServices;
 using System.Security;
 using System.Text;
+using Windows.Win32.Foundation;
 
 namespace Lithnet.CredentialProvider.Interop
 {
@@ -46,17 +47,21 @@ namespace Lithnet.CredentialProvider.Interop
 
         private unsafe IntPtr SerializeKerbLogon(string domain, string username, string password, KerbLogonSubmitType type, out int size)
         {
+            ThrowIfNull(domain, username, password);
+
             size = sizeof(KerberosInteractiveUnlockLogon) +
                         Encoding.Unicode.GetMaxByteCount(domain.Length) +
                         Encoding.Unicode.GetMaxByteCount(username.Length) +
                         Encoding.Unicode.GetMaxByteCount(password.Length);
 
             IntPtr pBuffer = Marshal.AllocCoTaskMem(size);
+            PInvoke.SecureZeroMemory(pBuffer, (uint)size);
             byte* buffer = (byte*)pBuffer;
 
             var logon = (KerberosInteractiveUnlockLogon*)buffer;
 
             logon->SubmitType = type;
+            logon->LogonId = default(LUID);
             logon->LogonDomainName.MaxLength = (ushort)Encoding.Unicode.GetMaxByteCount(domain.Length);
             logon->LogonDomainName.Length = (ushort)(domain.Length * sizeof(char));
             logon->LogonDomainName.Buffer = (IntPtr)sizeof(KerberosInteractiveUnlockLogon);
@@ -89,6 +94,8 @@ namespace Lithnet.CredentialProvider.Interop
 
         private unsafe IntPtr SerializeKerbLogon(string domain, string username, SecureString password, KerbLogonSubmitType type, out int size)
         {
+            ThrowIfNull(domain, username, password);
+
             size = sizeof(KerberosInteractiveUnlockLogon) +
                         Encoding.Unicode.GetMaxByteCount(domain.Length) +
                         Encoding.Unicode.GetMaxByteCount(username.Length) +
@@ -96,11 +103,13 @@ namespace Lithnet.CredentialProvider.Interop
 
 
             IntPtr pBuffer = Marshal.AllocCoTaskMem(size);
+            PInvoke.SecureZeroMemory(pBuffer, (uint)size);
             byte* buffer = (byte*)pBuffer;
 
             var logon = (KerberosInteractiveUnlockLogon*)buffer;
 
             logon->SubmitType = type;
+            logon->LogonId = default(LUID);
             logon->LogonDomainName.MaxLength = (ushort)Encoding.Unicode.GetMaxByteCount(domain.Length);
             logon->LogonDomainName.Length = (ushort)(domain.Length * sizeof(char));
             logon->LogonDomainName.Buffer = (IntPtr)sizeof(KerberosInteractiveUnlockLogon);
@@ -146,6 +155,24 @@ namespace Lithnet.CredentialProvider.Interop
 
             this.logger.LogWarningDebug($"0x{((IntPtr)buffer).ToString("X16")} - Serializer: Put password");
             return pBuffer;
+        }
+
+        private static void ThrowIfNull(string domain, string username, object password)
+        {
+            if (domain == null)
+            {
+                throw new ArgumentNullException(nameof(domain));
+            }
+
+            if (username == null)
+            {
+                throw new ArgumentNullException(nameof(username));
+            }
+
+            if (password == null)
+            {
+                throw new ArgumentNullException(nameof(password));
+            }
         }
     }
 }
