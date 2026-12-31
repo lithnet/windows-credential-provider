@@ -93,8 +93,14 @@ namespace Lithnet.CredentialProvider
                     this.credentialProviderEventsAdviseContext = IntPtr.Zero;
                 }
 
-                this.OnUnload();
-                this.ClearInboundSerialization();
+                try
+                {
+                    this.OnUnload();
+                }
+                finally
+                {
+                    this.ClearInboundSerialization();
+                }
 
                 return HRESULT.S_OK;
             }

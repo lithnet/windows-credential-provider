@@ -20,6 +20,16 @@ namespace Lithnet.CredentialProvider.UnitTests.ComInterop
 
         public CredentialSerialization LastSetSerialization { get; private set; }
 
+        public bool ThrowOnUnload { get; set; }
+
+        public override void OnUnload()
+        {
+            if (this.ThrowOnUnload)
+            {
+                throw new InvalidOperationException("OnUnload failed.");
+            }
+        }
+
         public override void OnSetSerialization(CredentialSerialization inboundSerialization)
         {
             this.LastSetSerialization = inboundSerialization;

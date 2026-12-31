@@ -182,6 +182,37 @@ namespace Lithnet.CredentialProvider.UnitTests.ComInterop
             GC.KeepAlive(provider);
         }
 
+        [Test]
+        public void UnAdviseReleasesInboundSerializationWhenOnUnloadThrows()
+        {
+            var provider = new AbiTestCredentialProvider();
+            provider.ThrowOnUnload = true;
+            byte[] expected = CreatePattern(24, 110);
+            IntPtr source = AllocateBuffer(expected);
+
+            try
+            {
+                using (ComInterfacePointer providerInterface = ComInterfacePointer.Create(provider, CredentialProviderAbi.ICredentialProvider))
+                {
+                    Assert.That(InvokeSetSerialization(providerInterface, source, (uint)expected.Length), Is.EqualTo(CredentialProviderAbi.S_OK));
+                    Assert.That(provider.InboundSerialization.SerializationData, Is.Not.EqualTo(IntPtr.Zero));
+
+                    CredentialUnAdviseDelegate unAdvise = providerInterface.GetMethod<CredentialUnAdviseDelegate>(CredentialProviderAbi.ProviderUnAdviseSlot);
+
+                    Assert.That(unAdvise(providerInterface.Value), Is.Not.EqualTo(CredentialProviderAbi.S_OK));
+                }
+            }
+            finally
+            {
+                FillAndFree(source, expected.Length);
+            }
+
+            Assert.That(provider.InboundSerialization.SerializationData, Is.EqualTo(IntPtr.Zero));
+            Assert.That(provider.InboundSerialization.SerializationSize, Is.EqualTo(0u));
+
+            GC.KeepAlive(provider);
+        }
+
         private static int InvokeSetSerialization(ComInterfacePointer providerInterface, IntPtr data, uint size)
         {
             SetSerializationDelegate setSerialization = providerInterface.GetMethod<SetSerializationDelegate>(CredentialProviderAbi.SetSerializationSlot);
