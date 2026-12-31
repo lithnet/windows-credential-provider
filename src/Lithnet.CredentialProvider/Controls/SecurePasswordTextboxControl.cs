@@ -36,26 +36,28 @@ namespace Lithnet.CredentialProvider
                 if (this.password != value)
                 {
                     this.password = value;
-                    SecureString snapshot = value;
-                    if (snapshot?.Length > 0)
+                    using (SecureString snapshot = value?.Copy())
                     {
-                        var byteCount = (uint)((snapshot.Length + 1) * sizeof(char));
-                        var ptr = Marshal.SecureStringToCoTaskMemUnicode(snapshot);
+                        if (snapshot?.Length > 0)
+                        {
+                            var byteCount = (uint)((snapshot.Length + 1) * sizeof(char));
+                            var ptr = Marshal.SecureStringToCoTaskMemUnicode(snapshot);
 
-                        try
-                        {
-                            this.logger.LogWarningDebug($"0x:{ptr.ToString("X16")} - CONTROL: Created ptr for outgoing SetFieldString");
-                            this.Events?.SetFieldString(this.Credential, this.Id, ptr);
+                            try
+                            {
+                                this.logger.LogWarningDebug($"0x:{ptr.ToString("X16")} - CONTROL: Created ptr for outgoing SetFieldString");
+                                this.Events?.SetFieldString(this.Credential, this.Id, ptr);
+                            }
+                            finally
+                            {
+                                PInvoke.SecureZeroMemory(ptr, byteCount);
+                                Marshal.FreeCoTaskMem(ptr);
+                            }
                         }
-                        finally
+                        else
                         {
-                            PInvoke.SecureZeroMemory(ptr, byteCount);
-                            Marshal.FreeCoTaskMem(ptr);
+                            this.Events?.SetFieldString(this.Credential, this.Id, IntPtr.Zero);
                         }
-                    }
-                    else
-                    {
-                        this.Events?.SetFieldString(this.Credential, this.Id, IntPtr.Zero);
                     }
 
                     this.RaisePropertyChanged(nameof(this.Password));

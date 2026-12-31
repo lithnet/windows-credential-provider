@@ -17,7 +17,14 @@ namespace Lithnet.CredentialProvider.Interop
         public CredentialSerialization GenerateCredentialSerialization(string domain, string username, SecureString password, bool isWorkstationUnlock, Guid providerId)
         {
             var authPackage = PInvoke.LookupAuthenticationPackage(CredProviderConstants.NEGOSSP_NAME_A);
-            var pData = this.SerializeKerbLogon(domain, username, password, isWorkstationUnlock ? KerbLogonSubmitType.WorkstationUnlockLogon : KerbLogonSubmitType.InteractiveLogon, out int size);
+            IntPtr pData;
+            int size;
+
+            using (SecureString snapshot = password?.Copy())
+            {
+                pData = this.SerializeKerbLogon(domain, username, snapshot, isWorkstationUnlock ? KerbLogonSubmitType.WorkstationUnlockLogon : KerbLogonSubmitType.InteractiveLogon, out size);
+            }
+
             this.logger.LogWarningDebug($"0x{pData.ToString("X16")} - Serializer: Password got packed into ");
 
             return new CredentialSerialization()

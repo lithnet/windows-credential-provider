@@ -38,6 +38,13 @@ namespace Lithnet.CredentialProvider.UnitTests.ComInterop
         private Action paddedAllocationCallback;
         private bool registered;
 
+        static CoTaskMemFreeRecorder()
+        {
+            // Freed strings held in the OLE string cache keep a spy revocation pending, which makes the next
+            // registration fail. Disabling the cache lets each recorder register and revoke cleanly.
+            SetOaNoCache();
+        }
+
         public CoTaskMemFreeRecorder()
         {
             int hresult = CoRegisterMallocSpy(this);
@@ -278,5 +285,8 @@ namespace Lithnet.CredentialProvider.UnitTests.ComInterop
 
         [DllImport("ole32.dll")]
         private static extern int CoRevokeMallocSpy();
+
+        [DllImport("oleaut32.dll")]
+        private static extern void SetOaNoCache();
     }
 }
