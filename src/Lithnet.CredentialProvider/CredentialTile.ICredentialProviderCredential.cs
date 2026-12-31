@@ -346,7 +346,7 @@ namespace Lithnet.CredentialProvider
                 {
                     if (instance.Type == FieldType.EditText && instance is TextboxControl b)
                     {
-                        b.SetTextInternal(Marshal.PtrToStringUni(psz));
+                        b.SetTextInternal(psz.PtrToStringUniBounded());
                         return HRESULT.S_OK;
                     }
 
@@ -354,21 +354,24 @@ namespace Lithnet.CredentialProvider
                     {
                         this.logger.LogWarningDebug($"0x{psz.ToString("X16")} - Incoming password in SetStringValue");
                         p.SetPasswordInternal(psz.IntPtrToSecureString());
-                        PInvoke.SecureZeroMemory(psz, (uint)(psz.Wcslen() * 2));
                         return HRESULT.S_OK;
                     }
 
                     if (instance.Type == FieldType.PasswordText && instance is InsecurePasswordTextboxControl i)
                     {
                         this.logger.LogWarningDebug($"0x{psz.ToString("X16")} - Incoming password in SetStringValue");
-                        i.SetPasswordInternal(Marshal.PtrToStringUni(psz));
-                        PInvoke.SecureZeroMemory(psz, (uint)(psz.Wcslen() * 2));
+                        i.SetPasswordInternal(psz.PtrToStringUniBounded());
                         return HRESULT.S_OK;
                     }
                 }
 
                 this.logger.LogError($"SetStringValue was incorrectly called on field {instance}");
                 return HRESULT.E_FAIL;
+            }
+            catch (ArgumentException ex)
+            {
+                this.logger.LogError(ex, "SetStringValue received an invalid string");
+                return HRESULT.E_INVALIDARG;
             }
             catch (Exception ex)
             {
