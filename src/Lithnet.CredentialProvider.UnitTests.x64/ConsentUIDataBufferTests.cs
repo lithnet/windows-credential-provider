@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using Lithnet.CredentialProvider.Interop;
+using Lithnet.CredentialProvider.UnitTests.ComInterop;
 using NUnit.Framework;
 
 namespace Lithnet.CredentialProvider.UnitTests
@@ -122,6 +123,71 @@ namespace Lithnet.CredentialProvider.UnitTests
             }
         }
 
+        [TestCase(ConsentUIHostileOffset.EqualToSize)]
+        [TestCase(ConsentUIHostileOffset.BeyondSize)]
+        [TestCase(ConsentUIHostileOffset.InsideHeader)]
+        [TestCase(ConsentUIHostileOffset.InsideTypeSpecificStructure)]
+        [TestCase(ConsentUIHostileOffset.Negative)]
+        [TestCase(ConsentUIHostileOffset.MaximumValue)]
+        public void GetConsentUIDataThrowsOnHostileStringOffset(ConsentUIHostileOffset kind)
+        {
+            byte[] data = CreateExeStructure(string.Empty, true);
+            long offset = GetHostileOffset(kind, data.Length);
+            WriteIntPtr(data, ConsentUIData.HeaderSize + FieldOffset("oCommandLine"), offset);
+
+            Assert.Throws<InvalidDataException>(() => ConsentUIData.GetConsentUIData(data));
+        }
+
+        [Test]
+        public void GetConsentUIDataThrowsWhenStringRunsPastEndOfStructure()
+        {
+            byte[] data = CreateExeStructure("unterminated", false);
+
+            Assert.Throws<InvalidDataException>(() => ConsentUIData.GetConsentUIData(data));
+        }
+
+        [Test]
+        public void ConstructorDoesNotReadPastShortBuffer()
+        {
+            byte[] data = new byte[7];
+            Buffer.BlockCopy(BitConverter.GetBytes(data.Length), 0, data, 0, 4);
+
+            using (GuardedNativeBuffer buffer = GuardedNativeBuffer.CreateReadOnlyBytes(data))
+            {
+                Assert.Throws<InvalidDataException>(() => new ConsentUIDataExe(buffer.Value, data.Length));
+            }
+        }
+
+        [Test]
+        public void ConstructorDoesNotReadPastUnterminatedTrailingString()
+        {
+            byte[] data = CreateExeStructure("unterminated", false);
+
+            using (GuardedNativeBuffer buffer = GuardedNativeBuffer.CreateReadOnlyBytes(data))
+            {
+                Assert.Throws<InvalidDataException>(() => new ConsentUIDataExe(buffer.Value, data.Length));
+            }
+        }
+
+        private static long GetHostileOffset(ConsentUIHostileOffset kind, int size)
+        {
+            switch (kind)
+            {
+                case ConsentUIHostileOffset.EqualToSize:
+                    return size;
+                case ConsentUIHostileOffset.BeyondSize:
+                    return size + 4096;
+                case ConsentUIHostileOffset.InsideHeader:
+                    return 4;
+                case ConsentUIHostileOffset.InsideTypeSpecificStructure:
+                    return ConsentUIData.HeaderSize + FieldOffset("oCommandLine");
+                case ConsentUIHostileOffset.Negative:
+                    return -2;
+                default:
+                    return IntPtr.Size == 8 ? long.MaxValue : int.MaxValue;
+            }
+        }
+
         private static void AssertShortBufferThrows(int length)
         {
             byte[] data = new byte[length];
@@ -180,9 +246,9 @@ namespace Lithnet.CredentialProvider.UnitTests
             return Marshal.OffsetOf(typeof(ConsentUIStructureExe), fieldName).ToInt32();
         }
 
-        private static void WriteIntPtr(byte[] data, int offset, int value)
+        private static void WriteIntPtr(byte[] data, int offset, long value)
         {
-            byte[] bytes = IntPtr.Size == 8 ? BitConverter.GetBytes((long)value) : BitConverter.GetBytes(value);
+            byte[] bytes = IntPtr.Size == 8 ? BitConverter.GetBytes(value) : BitConverter.GetBytes((int)value);
             Buffer.BlockCopy(bytes, 0, data, offset, bytes.Length);
         }
 

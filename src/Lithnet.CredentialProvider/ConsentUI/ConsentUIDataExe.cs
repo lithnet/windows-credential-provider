@@ -53,10 +53,10 @@ namespace Lithnet.CredentialProvider
             var s = this.ReadBodyStructure<ConsentUIStructureExe>(pData);
 
             this.hFile = s.hFile;
-            this.ExecutablePath = this.GetStringValueIfValid(pData, (int)s.oExecutablePath1);
-            this.Unknown1 = this.GetStringValueIfValid(pData, (int)s.oExecutablePath2);
-            this.CommandLine = this.GetStringValueIfValid(pData, (int)s.oCommandLine);
-            this.Unknown2 = this.GetStringValueIfValid(pData, (int)s.oUnknown0);
+            this.ExecutablePath = this.GetStringValueIfValid(pData, s.oExecutablePath1);
+            this.Unknown1 = this.GetStringValueIfValid(pData, s.oExecutablePath2);
+            this.CommandLine = this.GetStringValueIfValid(pData, s.oCommandLine);
+            this.Unknown2 = this.GetStringValueIfValid(pData, s.oUnknown0);
         }
     }
 }

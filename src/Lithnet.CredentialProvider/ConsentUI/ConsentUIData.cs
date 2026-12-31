@@ -25,6 +25,7 @@ namespace Lithnet.CredentialProvider
         private static ConsentUICommandLineArgs commandLineArgs;
         private protected ConsentUIStructureHeaderBase header;
         private readonly byte[] rawData;
+        private int fixedStructureSize;
         private static readonly Version v2HeaderOsVersion = new Version(10, 0, 26100, 0);
         internal static int v2HeaderSize = Marshal.SizeOf<ConsentUIStructureHeaderV2>();
         internal static int v1HeaderSize = Marshal.SizeOf<ConsentUIStructureHeaderV1>();
@@ -81,6 +82,8 @@ namespace Lithnet.CredentialProvider
             {
                 throw new InvalidDataException($"The size of the data structure {this.header.Size} is less than the expected header size {HeaderSize}");
             }
+
+            this.fixedStructureSize = HeaderSize;
         }
 
         /// <summary>
@@ -111,15 +114,18 @@ namespace Lithnet.CredentialProvider
         /// <param name="pData">A pointer to the start of the data structure</param>
         /// <param name="offset">The position from the start of the data structure where the string starts</param>
         /// <returns>A string containing all characters from the given offset up to the first null character found</returns>
-        /// <exception cref="InvalidDataException">Thrown when the offset is outside the data structure, or the string is not null-terminated within the data structure</exception>
-        private protected string GetStringValueIfValid(IntPtr pData, int offset)
+        /// <exception cref="InvalidDataException">Thrown when the offset is outside the string area of the data structure, or the string is not null-terminated within the data structure</exception>
+        private protected string GetStringValueIfValid(IntPtr pData, IntPtr offset)
         {
-            if (offset > 0)
-            {
-                this.ThrowOnInvalidOffset(offset);
+            long offsetValue = offset.ToInt64();
 
-                int maxLength = (this.header.Size - offset) / sizeof(char);
-                IntPtr pString = IntPtr.Add(pData, offset);
+            if (offsetValue != 0)
+            {
+                this.ThrowOnInvalidOffset(offsetValue);
+
+                int stringOffset = (int)offsetValue;
+                int maxLength = (this.header.Size - stringOffset) / sizeof(char);
+                IntPtr pString = IntPtr.Add(pData, stringOffset);
 
                 for (int i = 0; i < maxLength; i++)
                 {
@@ -151,6 +157,8 @@ namespace Lithnet.CredentialProvider
                 throw new InvalidDataException($"The size of the data structure {this.header.Size} is less than the required size {requiredSize}");
             }
 
+            this.fixedStructureSize = requiredSize;
+
             return Marshal.PtrToStructure<T>(IntPtr.Add(pData, HeaderSize));
         }
 
@@ -168,15 +176,15 @@ namespace Lithnet.CredentialProvider
         }
 
         /// <summary>
-        /// Throws an exception if the given offset is greater than the size of the data structure
+        /// Throws an exception if the given offset does not fall within the string area that follows the header and type-specific structure
         /// </summary>
         /// <param name="value">The value of the offset</param>
-        /// <exception cref="InvalidDataException">Thrown when the value of the pointer is greater than the expected data size</exception>
-        private protected void ThrowOnInvalidOffset(int value)
+        /// <exception cref="InvalidDataException">Thrown when the offset is before the end of the fixed structures or not less than the data structure size</exception>
+        private protected void ThrowOnInvalidOffset(long value)
         {
-            if (value >= this.header.Size)
+            if (value < this.fixedStructureSize || value >= this.header.Size)
             {
-                throw new InvalidDataException($"Offset value {value} is greater than the expected data size {this.header.Size}");
+                throw new InvalidDataException($"Offset value {value} is outside the string area of the data structure, which starts at {this.fixedStructureSize} and ends at {this.header.Size}");
             }
         }
 
