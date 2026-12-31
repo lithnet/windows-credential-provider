@@ -16,6 +16,10 @@ namespace Lithnet.CredentialProvider.UnitTests.ComInterop
 
         public const int SetUsageScenarioSlot = 3;
 
+        public const int ProviderAdviseSlot = 5;
+
+        public const int ProviderUnAdviseSlot = 6;
+
         public const int GetFieldDescriptorCountSlot = 7;
 
         public const int GetFieldDescriptorAtSlot = 8;
