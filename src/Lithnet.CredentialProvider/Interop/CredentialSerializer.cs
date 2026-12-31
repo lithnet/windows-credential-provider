@@ -124,6 +124,7 @@ namespace Lithnet.CredentialProvider.Interop
             logon->Password.Buffer = (IntPtr)(sizeof(KerberosInteractiveUnlockLogon) + logon->LogonDomainName.MaxLength + logon->Username.MaxLength);
 
             IntPtr buff = IntPtr.Zero;
+            var passwordByteCount = (uint)((password.Length + 1) * sizeof(char));
 
             try
             {
@@ -139,7 +140,7 @@ namespace Lithnet.CredentialProvider.Interop
             {
                 if (buff != IntPtr.Zero)
                 {
-                    PInvoke.SecureZeroMemory(buff, (uint)((password.Length + 1) * sizeof(char)));
+                    PInvoke.SecureZeroMemory(buff, passwordByteCount);
                     Marshal.FreeCoTaskMem(buff);
                     this.logger.LogWarningDebug($"0x{buff.ToString("X16")} - Serializer: Freed Unprotected password");
                 }

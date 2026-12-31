@@ -21,10 +21,21 @@ namespace Lithnet.CredentialProvider.UnitTests.ComInterop
         private readonly Dictionary<IntPtr, byte[]> freed = new Dictionary<IntPtr, byte[]>();
         private readonly List<IntPtr> allocatedBySize = new List<IntPtr>();
 
+        private readonly Dictionary<IntPtr, int> padded = new Dictionary<IntPtr, int>();
+        private readonly List<bool> padIntactAtFree = new List<bool>();
+
+        private const byte PadPattern = 0xA5;
+
         [ThreadStatic]
         private static bool pendingWatchedAllocation;
 
+        [ThreadStatic]
+        private static bool pendingPaddedAllocation;
+
         private int watchedAllocationSize;
+        private int paddedAllocationSize;
+        private int padByteCount;
+        private Action paddedAllocationCallback;
         private bool registered;
 
         public CoTaskMemFreeRecorder()
@@ -84,6 +95,33 @@ namespace Lithnet.CredentialProvider.UnitTests.ComInterop
             }
         }
 
+        /// <summary>
+        /// Adds a guard pad after the next task memory block allocated with exactly the specified size, and invokes a callback once that block has been allocated.
+        /// </summary>
+        /// <remarks>
+        /// The pad is filled with a known pattern and checked when the block is freed, so writes past the requested size can be detected.
+        /// </remarks>
+        public void PadNextAllocationOfSize(int byteLength, int padBytes, Action onAllocated)
+        {
+            lock (this.syncRoot)
+            {
+                this.paddedAllocationSize = byteLength;
+                this.padByteCount = padBytes;
+                this.paddedAllocationCallback = onAllocated;
+            }
+        }
+
+        /// <summary>
+        /// Gets a value for each padded block that has been freed, indicating whether its guard pad was unchanged at the time of the free.
+        /// </summary>
+        public IList<bool> GetPadIntactResults()
+        {
+            lock (this.syncRoot)
+            {
+                return new List<bool>(this.padIntactAtFree);
+            }
+        }
+
         public bool TryGetContentsAtFree(IntPtr block, out byte[] contents)
         {
             lock (this.syncRoot)
@@ -108,6 +146,12 @@ namespace Lithnet.CredentialProvider.UnitTests.ComInterop
             lock (this.syncRoot)
             {
                 pendingWatchedAllocation = this.watchedAllocationSize > 0 && cbRequest.ToUInt64() == (ulong)this.watchedAllocationSize;
+                pendingPaddedAllocation = this.paddedAllocationSize > 0 && cbRequest.ToUInt64() == (ulong)this.paddedAllocationSize;
+
+                if (pendingPaddedAllocation)
+                {
+                    return new UIntPtr(cbRequest.ToUInt64() + (ulong)this.padByteCount);
+                }
             }
 
             return cbRequest;
@@ -115,6 +159,8 @@ namespace Lithnet.CredentialProvider.UnitTests.ComInterop
 
         public IntPtr PostAlloc(IntPtr pActual)
         {
+            Action callback = null;
+
             if (pendingWatchedAllocation && pActual != IntPtr.Zero)
             {
                 lock (this.syncRoot)
@@ -124,7 +170,27 @@ namespace Lithnet.CredentialProvider.UnitTests.ComInterop
                 }
             }
 
+            if (pendingPaddedAllocation && pActual != IntPtr.Zero)
+            {
+                lock (this.syncRoot)
+                {
+                    for (int i = 0; i < this.padByteCount; i++)
+                    {
+                        Marshal.WriteByte(pActual, this.paddedAllocationSize + i, PadPattern);
+                    }
+
+                    this.padded[pActual] = this.paddedAllocationSize;
+                    callback = this.paddedAllocationCallback;
+                    this.paddedAllocationSize = 0;
+                    this.paddedAllocationCallback = null;
+                }
+            }
+
             pendingWatchedAllocation = false;
+            pendingPaddedAllocation = false;
+
+            callback?.Invoke();
+
             return pActual;
         }
 
@@ -134,6 +200,23 @@ namespace Lithnet.CredentialProvider.UnitTests.ComInterop
             {
                 lock (this.syncRoot)
                 {
+                    if (this.padded.TryGetValue(pRequest, out int paddedSize))
+                    {
+                        bool intact = true;
+
+                        for (int i = 0; i < this.padByteCount; i++)
+                        {
+                            if (Marshal.ReadByte(pRequest, paddedSize + i) != PadPattern)
+                            {
+                                intact = false;
+                                break;
+                            }
+                        }
+
+                        this.padIntactAtFree.Add(intact);
+                        this.padded.Remove(pRequest);
+                    }
+
                     if (this.watched.TryGetValue(pRequest, out int byteLength))
                     {
                         byte[] contents = new byte[byteLength];

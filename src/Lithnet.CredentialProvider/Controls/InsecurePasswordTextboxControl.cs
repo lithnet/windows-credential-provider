@@ -37,10 +37,11 @@ namespace Lithnet.CredentialProvider
                 if (this.password != value)
                 {
                     this.password = value;
-                    if (this.password?.Length > 0)
+                    string snapshot = value;
+                    if (snapshot?.Length > 0)
                     {
-                        var ptr = Marshal.StringToCoTaskMemUni(this.password);
-                        var byteCount = (uint)((this.password.Length + 1) * sizeof(char));
+                        var byteCount = (uint)((snapshot.Length + 1) * sizeof(char));
+                        var ptr = Marshal.StringToCoTaskMemUni(snapshot);
 
                         try
                         {
