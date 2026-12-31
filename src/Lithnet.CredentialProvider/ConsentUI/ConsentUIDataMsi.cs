@@ -51,15 +51,15 @@ namespace Lithnet.CredentialProvider
                 throw new InvalidOperationException("The data structure is not of type MSI");
             }
 
-            var s = Marshal.PtrToStructure<ConsentUIStructureMsi>(pData + HeaderSize);
+            var s = this.ReadBodyStructure<ConsentUIStructureMsi>(pData);
 
             this.Action = s.MsiAction;
-            this.ProductName = this.GetStringValueIfValid(pData, (int)s.oProductName);
-            this.Version = this.GetStringValueIfValid(pData, (int)s.oVersion);
-            this.Locale = this.GetStringValueIfValid(pData, (int)s.oLocale);
-            this.Publisher = this.GetStringValueIfValid(pData, (int)s.oPublisher);
-            this.ExecutionPath = this.GetStringValueIfValid(pData, (int)s.oExecutionPath);
-            this.OriginalMsi = this.GetStringValueIfValid(pData, (int)s.oOriginalMsi);
+            this.ProductName = this.GetStringValueIfValid(pData, s.oProductName);
+            this.Version = this.GetStringValueIfValid(pData, s.oVersion);
+            this.Locale = this.GetStringValueIfValid(pData, s.oLocale);
+            this.Publisher = this.GetStringValueIfValid(pData, s.oPublisher);
+            this.ExecutionPath = this.GetStringValueIfValid(pData, s.oExecutionPath);
+            this.OriginalMsi = this.GetStringValueIfValid(pData, s.oOriginalMsi);
         }
     }
 }

@@ -41,12 +41,12 @@ namespace Lithnet.CredentialProvider
                 throw new InvalidOperationException("The data structure is not of type COM");
             }
 
-            var s = Marshal.PtrToStructure<ConsentUIStructureCom>(pData + HeaderSize);
+            var s = this.ReadBodyStructure<ConsentUIStructureCom>(pData);
 
-            this.ComComponentPath = this.GetStringValueIfValid(pData, (int)s.oComComponentPath);
-            this.ImageResourcePath = this.GetStringValueIfValid(pData, (int)s.oImageResourcePath);
-            this.ProcessPath = this.GetStringValueIfValid(pData, (int)s.oProcessPath);
-            this.OperationType = this.GetStringValueIfValid(pData, (int)s.oOperationType);
+            this.ComComponentPath = this.GetStringValueIfValid(pData, s.oComComponentPath);
+            this.ImageResourcePath = this.GetStringValueIfValid(pData, s.oImageResourcePath);
+            this.ProcessPath = this.GetStringValueIfValid(pData, s.oProcessPath);
+            this.OperationType = this.GetStringValueIfValid(pData, s.oOperationType);
             this.ClsId = s.Clsid;
         }
     }
