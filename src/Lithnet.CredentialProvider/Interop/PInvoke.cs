@@ -1,6 +1,5 @@
 ﻿using System;
 using System.ComponentModel;
-using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -50,15 +49,6 @@ namespace Lithnet.CredentialProvider.Interop
                 }
 
                 return package;
-            }
-        }
-
-        [MethodImplAttribute(MethodImplOptions.NoOptimization)]
-        public static unsafe void SecureZeroMemory(IntPtr ptr, uint length)
-        {
-            for (int i = 0; i < length; i++)
-            {
-                *((byte*)ptr + i) = 0;
             }
         }
     }

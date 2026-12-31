@@ -12,13 +12,21 @@ namespace Lithnet.CredentialProvider.Interop
             logger.LogWarning(message);
         }
 
+        /// <summary>
+        /// The maximum number of characters, excluding the null terminator, accepted from a caller-supplied string.
+        /// </summary>
+        internal const int MaxStringLength = 32767;
+
         internal static unsafe int Wcslen(this IntPtr addr)
         {
-            const int maxLength = int.MaxValue;
+            if (addr == IntPtr.Zero)
+            {
+                return 0;
+            }
 
             var c = (char*)(addr);
 
-            for (int i = 0; i < maxLength; i++)
+            for (int i = 0; i <= MaxStringLength; i++)
             {
                 if (c[i] == '\0')
                 {
@@ -26,11 +34,27 @@ namespace Lithnet.CredentialProvider.Interop
                 }
             }
 
-            throw new ArgumentException("End of string not found");
+            throw new ArgumentException($"The string is not null-terminated within {MaxStringLength} characters");
+        }
+
+        internal static unsafe string PtrToStringUniBounded(this IntPtr psz)
+        {
+            if (psz == IntPtr.Zero)
+            {
+                return string.Empty;
+            }
+
+            var length = psz.Wcslen();
+            return new string((char*)psz, 0, length);
         }
 
         internal static unsafe SecureString IntPtrToSecureString(this IntPtr psz)
         {
+            if (psz == IntPtr.Zero)
+            {
+                return new SecureString();
+            }
+
             var length = psz.Wcslen();
             var charArray = (char*)psz;
             return new SecureString(charArray, length);
