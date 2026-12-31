@@ -40,6 +40,7 @@ namespace Lithnet.CredentialProvider
                     if (this.password?.Length > 0)
                     {
                         var ptr = Marshal.StringToCoTaskMemUni(this.password);
+                        var byteCount = (uint)((this.password.Length + 1) * sizeof(char));
 
                         try
                         {
@@ -48,7 +49,8 @@ namespace Lithnet.CredentialProvider
                         }
                         finally
                         {
-                            Marshal.ZeroFreeCoTaskMemUnicode(ptr);
+                            PInvoke.SecureZeroMemory(ptr, byteCount);
+                            Marshal.FreeCoTaskMem(ptr);
                         }
                     }
                     else

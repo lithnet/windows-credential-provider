@@ -19,6 +19,12 @@ namespace Lithnet.CredentialProvider.UnitTests.ComInterop
         private readonly object syncRoot = new object();
         private readonly Dictionary<IntPtr, int> watched = new Dictionary<IntPtr, int>();
         private readonly Dictionary<IntPtr, byte[]> freed = new Dictionary<IntPtr, byte[]>();
+        private readonly List<IntPtr> allocatedBySize = new List<IntPtr>();
+
+        [ThreadStatic]
+        private static bool pendingWatchedAllocation;
+
+        private int watchedAllocationSize;
         private bool registered;
 
         public CoTaskMemFreeRecorder()
@@ -46,6 +52,38 @@ namespace Lithnet.CredentialProvider.UnitTests.ComInterop
             }
         }
 
+        /// <summary>
+        /// Watches every task memory block subsequently allocated with exactly the specified size.
+        /// </summary>
+        public void WatchAllocationsOfSize(int byteLength)
+        {
+            lock (this.syncRoot)
+            {
+                this.watchedAllocationSize = byteLength;
+            }
+        }
+
+        /// <summary>
+        /// Gets the contents, captured immediately before release, of each freed block that was watched by allocation size.
+        /// </summary>
+        public IList<byte[]> GetFreedAllocationsOfWatchedSize()
+        {
+            lock (this.syncRoot)
+            {
+                List<byte[]> results = new List<byte[]>();
+
+                foreach (IntPtr block in this.allocatedBySize)
+                {
+                    if (this.freed.TryGetValue(block, out byte[] contents))
+                    {
+                        results.Add(contents);
+                    }
+                }
+
+                return results;
+            }
+        }
+
         public bool TryGetContentsAtFree(IntPtr block, out byte[] contents)
         {
             lock (this.syncRoot)
@@ -67,11 +105,26 @@ namespace Lithnet.CredentialProvider.UnitTests.ComInterop
 
         public UIntPtr PreAlloc(UIntPtr cbRequest)
         {
+            lock (this.syncRoot)
+            {
+                pendingWatchedAllocation = this.watchedAllocationSize > 0 && cbRequest.ToUInt64() == (ulong)this.watchedAllocationSize;
+            }
+
             return cbRequest;
         }
 
         public IntPtr PostAlloc(IntPtr pActual)
         {
+            if (pendingWatchedAllocation && pActual != IntPtr.Zero)
+            {
+                lock (this.syncRoot)
+                {
+                    this.watched[pActual] = this.watchedAllocationSize;
+                    this.allocatedBySize.Add(pActual);
+                }
+            }
+
+            pendingWatchedAllocation = false;
             return pActual;
         }
 

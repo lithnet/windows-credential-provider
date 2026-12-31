@@ -49,6 +49,43 @@ namespace Lithnet.CredentialProvider.UnitTests.ComInterop
         }
 
         [Test]
+        public void SecurePasswordBufferWithEmbeddedNullIsFullyZeroed()
+        {
+            var control = new SecurePasswordTextboxControl("password", "Password");
+
+            using (SecureString password = CreateSecureString("Pa55\0word!"))
+            using (CoTaskMemFreeRecorder recorder = new CoTaskMemFreeRecorder())
+            {
+                FieldStringRecordingEvents events = new FieldStringRecordingEvents(recorder);
+                events.WatchByteLength = ("Pa55\0word!".Length + 1) * 2;
+                control.AssignEvents(events);
+
+                control.Password = password;
+
+                Assert.That(events.SetFieldStringCallCount, Is.EqualTo(1));
+                AssertFreedAndZeroed(recorder, events.LastPointer);
+            }
+        }
+
+        [Test]
+        public void InsecurePasswordBufferWithEmbeddedNullIsFullyZeroed()
+        {
+            var control = new InsecurePasswordTextboxControl("password", "Password");
+
+            using (CoTaskMemFreeRecorder recorder = new CoTaskMemFreeRecorder())
+            {
+                FieldStringRecordingEvents events = new FieldStringRecordingEvents(recorder);
+                events.WatchByteLength = ("Pa55\0word!".Length + 1) * 2;
+                control.AssignEvents(events);
+
+                control.Password = "Pa55\0word!";
+
+                Assert.That(events.SetFieldStringCallCount, Is.EqualTo(1));
+                AssertFreedAndZeroed(recorder, events.LastPointer);
+            }
+        }
+
+        [Test]
         public void TextboxBufferIsFreedAfterSetFieldString()
         {
             var control = new TextboxControl("username", "User name");

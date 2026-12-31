@@ -139,7 +139,8 @@ namespace Lithnet.CredentialProvider.Interop
             {
                 if (buff != IntPtr.Zero)
                 {
-                    Marshal.ZeroFreeCoTaskMemUnicode(buff);
+                    PInvoke.SecureZeroMemory(buff, (uint)((password.Length + 1) * sizeof(char)));
+                    Marshal.FreeCoTaskMem(buff);
                     this.logger.LogWarningDebug($"0x{buff.ToString("X16")} - Serializer: Freed Unprotected password");
                 }
             }

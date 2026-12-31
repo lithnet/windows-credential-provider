@@ -22,6 +22,11 @@ namespace Lithnet.CredentialProvider.UnitTests.ComInterop
 
         public string LastValue { get; private set; }
 
+        /// <summary>
+        /// Gets or sets the number of bytes to watch in the buffer, for values that contain embedded null characters. When zero, the length of the terminated string is used.
+        /// </summary>
+        public int WatchByteLength { get; set; }
+
         public int SetFieldString(ICredentialProviderCredential pcpc, uint dwFieldID, IntPtr psz)
         {
             this.SetFieldStringCallCount++;
@@ -30,7 +35,8 @@ namespace Lithnet.CredentialProvider.UnitTests.ComInterop
 
             if (psz != IntPtr.Zero)
             {
-                this.recorder.Watch(psz, (this.LastValue.Length + 1) * 2);
+                int byteLength = this.WatchByteLength > 0 ? this.WatchByteLength : (this.LastValue.Length + 1) * 2;
+                this.recorder.Watch(psz, byteLength);
             }
 
             return 0;
