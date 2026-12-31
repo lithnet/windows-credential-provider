@@ -38,7 +38,21 @@ namespace Lithnet.CredentialProvider
                 if (this.text != value)
                 {
                     this.text = value;
-                    this.Events?.SetFieldString(this.Credential, this.Id, Marshal.StringToCoTaskMemUni(value));
+                    var events = this.Events;
+                    if (events != null)
+                    {
+                        var ptr = Marshal.StringToCoTaskMemUni(value);
+
+                        try
+                        {
+                            events.SetFieldString(this.Credential, this.Id, ptr);
+                        }
+                        finally
+                        {
+                            Marshal.FreeCoTaskMem(ptr);
+                        }
+                    }
+
                     this.RaisePropertyChanged();
                 }
             }

@@ -39,8 +39,16 @@ namespace Lithnet.CredentialProvider
                     if (this.password?.Length > 0)
                     {
                         var ptr = Marshal.SecureStringToCoTaskMemUnicode(this.password);
-                        this.logger.LogWarningDebug($"0x:{ptr.ToString("X16")} - CONTROL: Created ptr for outgoing SetFieldString");
-                        this.Events?.SetFieldString(this.Credential, this.Id, ptr);
+
+                        try
+                        {
+                            this.logger.LogWarningDebug($"0x:{ptr.ToString("X16")} - CONTROL: Created ptr for outgoing SetFieldString");
+                            this.Events?.SetFieldString(this.Credential, this.Id, ptr);
+                        }
+                        finally
+                        {
+                            Marshal.ZeroFreeCoTaskMemUnicode(ptr);
+                        }
                     }
                     else
                     {

@@ -105,7 +105,20 @@ namespace Lithnet.CredentialProvider
                     if (this.Type != FieldType.PasswordText &&
                         this.Type != FieldType.EditText)
                     {
-                        this.Events?.SetFieldString(this.Credential, this.Id, Marshal.StringToCoTaskMemUni(this.label));
+                        var events = this.Events;
+                        if (events != null)
+                        {
+                            var ptr = Marshal.StringToCoTaskMemUni(this.label);
+
+                            try
+                            {
+                                events.SetFieldString(this.Credential, this.Id, ptr);
+                            }
+                            finally
+                            {
+                                Marshal.FreeCoTaskMem(ptr);
+                            }
+                        }
                     }
 
                     this.RaisePropertyChanged();

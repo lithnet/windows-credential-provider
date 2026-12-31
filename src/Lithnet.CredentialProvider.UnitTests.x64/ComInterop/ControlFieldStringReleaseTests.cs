@@ -1,0 +1,125 @@
+﻿using System;
+using System.Linq;
+using System.Security;
+using System.Threading;
+using NUnit.Framework;
+
+namespace Lithnet.CredentialProvider.UnitTests.ComInterop
+{
+    [TestFixture]
+    [NonParallelizable]
+    [Apartment(ApartmentState.STA)]
+    public class ControlFieldStringReleaseTests
+    {
+        [Test]
+        public void SecurePasswordBufferIsZeroedAndFreedAfterSetFieldString()
+        {
+            var control = new SecurePasswordTextboxControl("password", "Password");
+
+            using (SecureString password = CreateSecureString("Pa55word!"))
+            using (CoTaskMemFreeRecorder recorder = new CoTaskMemFreeRecorder())
+            {
+                FieldStringRecordingEvents events = new FieldStringRecordingEvents(recorder);
+                control.AssignEvents(events);
+
+                control.Password = password;
+
+                Assert.That(events.SetFieldStringCallCount, Is.EqualTo(1));
+                Assert.That(events.LastValue, Is.EqualTo("Pa55word!"));
+                AssertFreedAndZeroed(recorder, events.LastPointer);
+            }
+        }
+
+        [Test]
+        public void InsecurePasswordBufferIsZeroedAndFreedAfterSetFieldString()
+        {
+            var control = new InsecurePasswordTextboxControl("password", "Password");
+
+            using (CoTaskMemFreeRecorder recorder = new CoTaskMemFreeRecorder())
+            {
+                FieldStringRecordingEvents events = new FieldStringRecordingEvents(recorder);
+                control.AssignEvents(events);
+
+                control.Password = "Pa55word!";
+
+                Assert.That(events.SetFieldStringCallCount, Is.EqualTo(1));
+                Assert.That(events.LastValue, Is.EqualTo("Pa55word!"));
+                AssertFreedAndZeroed(recorder, events.LastPointer);
+            }
+        }
+
+        [Test]
+        public void TextboxBufferIsFreedAfterSetFieldString()
+        {
+            var control = new TextboxControl("username", "User name");
+
+            using (CoTaskMemFreeRecorder recorder = new CoTaskMemFreeRecorder())
+            {
+                FieldStringRecordingEvents events = new FieldStringRecordingEvents(recorder);
+                control.AssignEvents(events);
+
+                control.Text = "jsmith";
+
+                Assert.That(events.SetFieldStringCallCount, Is.EqualTo(1));
+                Assert.That(events.LastValue, Is.EqualTo("jsmith"));
+                Assert.That(recorder.TryGetContentsAtFree(events.LastPointer, out _), Is.True, "The string buffer was not freed after SetFieldString returned.");
+            }
+        }
+
+        [Test]
+        public void LabelBufferIsFreedAfterSetFieldString()
+        {
+            var control = new SmallLabelControl("label", "Initial");
+
+            using (CoTaskMemFreeRecorder recorder = new CoTaskMemFreeRecorder())
+            {
+                FieldStringRecordingEvents events = new FieldStringRecordingEvents(recorder);
+                control.AssignEvents(events);
+
+                control.Label = "Updated";
+
+                Assert.That(events.SetFieldStringCallCount, Is.EqualTo(1));
+                Assert.That(events.LastValue, Is.EqualTo("Updated"));
+                Assert.That(recorder.TryGetContentsAtFree(events.LastPointer, out _), Is.True, "The label buffer was not freed after SetFieldString returned.");
+            }
+        }
+
+        [Test]
+        public void EmptyPasswordPassesNullPointer()
+        {
+            var control = new InsecurePasswordTextboxControl("password", "Password");
+
+            using (CoTaskMemFreeRecorder recorder = new CoTaskMemFreeRecorder())
+            {
+                FieldStringRecordingEvents events = new FieldStringRecordingEvents(recorder);
+                control.AssignEvents(events);
+                control.Password = "x";
+
+                control.Password = string.Empty;
+
+                Assert.That(events.SetFieldStringCallCount, Is.EqualTo(2));
+                Assert.That(events.LastPointer, Is.EqualTo(IntPtr.Zero));
+            }
+        }
+
+        private static void AssertFreedAndZeroed(CoTaskMemFreeRecorder recorder, IntPtr block)
+        {
+            Assert.That(block, Is.Not.EqualTo(IntPtr.Zero));
+            Assert.That(recorder.TryGetContentsAtFree(block, out byte[] contents), Is.True, "The password buffer was not freed after SetFieldString returned.");
+            Assert.That(contents.All(b => b == 0), Is.True, "The password buffer was not zeroed before it was freed.");
+        }
+
+        private static SecureString CreateSecureString(string value)
+        {
+            SecureString secure = new SecureString();
+
+            foreach (char c in value)
+            {
+                secure.AppendChar(c);
+            }
+
+            secure.MakeReadOnly();
+            return secure;
+        }
+    }
+}
