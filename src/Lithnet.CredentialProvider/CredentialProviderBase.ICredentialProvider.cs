@@ -54,12 +54,17 @@ namespace Lithnet.CredentialProvider
             try
             {
                 this.logger.LogTrace($"Advise: {upAdviseContext}");
+
+                if (this.credentialProviderEventsUnknown != IntPtr.Zero)
+                {
+                    this.ReleaseCredentialProviderEvents();
+                }
+
                 if (pcpe != null)
                 {
+                    this.credentialProviderEventsUnknown = Marshal.GetIUnknownForObject(pcpe);
                     this.credentialProviderEventsAdviseContext = upAdviseContext;
                     this.CredentialProviderEvents = pcpe;
-                    var intPtr = Marshal.GetIUnknownForObject(pcpe);
-                    Marshal.AddRef(intPtr);
                 }
 
                 this.OnLoad();
@@ -68,6 +73,7 @@ namespace Lithnet.CredentialProvider
             }
             catch (Exception ex)
             {
+                this.ReleaseCredentialProviderEvents();
                 this.logger.LogError(ex, "Advise failed");
                 return HRESULT.E_FAIL;
             }
@@ -79,13 +85,7 @@ namespace Lithnet.CredentialProvider
             {
                 this.logger.LogTrace($"Unadvise");
 
-                if (this.CredentialProviderEvents != null)
-                {
-                    var intPtr = Marshal.GetIUnknownForObject(this.CredentialProviderEvents);
-                    Marshal.Release(intPtr);
-                    this.CredentialProviderEvents = null;
-                    this.credentialProviderEventsAdviseContext = IntPtr.Zero;
-                }
+                this.ReleaseCredentialProviderEvents();
 
                 this.OnUnload();
 
@@ -95,6 +95,19 @@ namespace Lithnet.CredentialProvider
             {
                 this.logger.LogError(ex, "UnAdvise failed");
                 return HRESULT.E_FAIL;
+            }
+        }
+
+        private void ReleaseCredentialProviderEvents()
+        {
+            this.CredentialProviderEvents = null;
+            this.credentialProviderEventsAdviseContext = IntPtr.Zero;
+
+            if (this.credentialProviderEventsUnknown != IntPtr.Zero)
+            {
+                IntPtr unknown = this.credentialProviderEventsUnknown;
+                this.credentialProviderEventsUnknown = IntPtr.Zero;
+                Marshal.Release(unknown);
             }
         }
 

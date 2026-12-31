@@ -17,6 +17,7 @@ namespace Lithnet.CredentialProvider
         private ICredentialProviderUserArray credentialProviderUsers;
 
         private IntPtr credentialProviderEventsAdviseContext;
+        private IntPtr credentialProviderEventsUnknown;
         private bool notifyOnTileCollectionChange;
         private List<CredentialTile> tiles;
 
