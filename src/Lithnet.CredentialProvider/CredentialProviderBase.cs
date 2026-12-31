@@ -20,6 +20,10 @@ namespace Lithnet.CredentialProvider
         private bool notifyOnTileCollectionChange;
         private List<CredentialTile> tiles;
 
+        private readonly object inboundSerializationLock = new object();
+        private IntPtr inboundSerializationBuffer;
+        private int inboundSerializationBufferSize;
+
         internal ICredentialProviderLoggerFactory LoggerFactory { get; }
 
         /// <summary>
@@ -65,6 +69,9 @@ namespace Lithnet.CredentialProvider
         /// <summary>
         /// Provides access to the serialized input data provided by CredUI
         /// </summary>
+        /// <remarks>
+        /// The serialized data is copied into memory owned by the credential provider when it is received. <see cref="CredentialSerialization.SerializationData"/> remains valid until the next serialization is received or the credential provider is released, at which point the memory is zeroed and freed. Copy the data if it is needed beyond that point.
+        /// </remarks>
         public CredentialSerialization InboundSerialization { get; private set; }
 
         /// <summary>
@@ -218,6 +225,9 @@ namespace Lithnet.CredentialProvider
         /// This method is called when the LogonUI or CredUI provides inbound credential data. Override this method to respond to the incoming data.
         /// </summary>
         /// <param name="inboundSerialization">The inbound serialized credential </param>
+        /// <remarks>
+        /// The serialization data refers to memory owned by the credential provider, with the same lifetime as <see cref="InboundSerialization"/>.
+        /// </remarks>
         public virtual void OnSetSerialization(CredentialSerialization inboundSerialization) { }
 
         /// <summary>
@@ -229,6 +239,62 @@ namespace Lithnet.CredentialProvider
         /// The method is called when the credential provider is being unloaded. Override this method to perform any cleanup tasks
         /// </summary>
         public virtual void OnUnload() { }
+
+        /// <summary>
+        /// Zeroes and frees the inbound serialization copy when the credential provider is released.
+        /// </summary>
+        ~CredentialProviderBase()
+        {
+            lock (this.inboundSerializationLock)
+            {
+                this.ReleaseInboundSerializationBuffer();
+            }
+        }
+
+        private CredentialSerialization StoreInboundSerialization(CredentialSerialization source)
+        {
+            int size = (int)source.SerializationSize;
+            IntPtr buffer = IntPtr.Zero;
+
+            if (size > 0)
+            {
+                buffer = Marshal.AllocCoTaskMem(size);
+
+                unsafe
+                {
+                    Buffer.MemoryCopy(source.SerializationData.ToPointer(), buffer.ToPointer(), size, size);
+                }
+            }
+
+            var copy = new CredentialSerialization
+            {
+                AuthenticationPackage = source.AuthenticationPackage,
+                ProviderClassGuid = source.ProviderClassGuid,
+                SerializationSize = (uint)size,
+                SerializationData = buffer
+            };
+
+            lock (this.inboundSerializationLock)
+            {
+                this.ReleaseInboundSerializationBuffer();
+                this.inboundSerializationBuffer = buffer;
+                this.inboundSerializationBufferSize = size;
+                this.InboundSerialization = copy;
+            }
+
+            return copy;
+        }
+
+        private void ReleaseInboundSerializationBuffer()
+        {
+            if (this.inboundSerializationBuffer != IntPtr.Zero)
+            {
+                PInvoke.SecureZeroMemory(this.inboundSerializationBuffer, (uint)this.inboundSerializationBufferSize);
+                Marshal.FreeCoTaskMem(this.inboundSerializationBuffer);
+                this.inboundSerializationBuffer = IntPtr.Zero;
+                this.inboundSerializationBufferSize = 0;
+            }
+        }
 
         private void BuildControls()
         {
