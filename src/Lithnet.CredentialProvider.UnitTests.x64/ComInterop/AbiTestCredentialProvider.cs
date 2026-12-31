@@ -18,6 +18,23 @@ namespace Lithnet.CredentialProvider.UnitTests.ComInterop
 
         public AbiTestCredentialTile2 Tile { get; private set; }
 
+        public CredentialSerialization LastSetSerialization { get; private set; }
+
+        public bool ThrowOnUnload { get; set; }
+
+        public override void OnUnload()
+        {
+            if (this.ThrowOnUnload)
+            {
+                throw new InvalidOperationException("OnUnload failed.");
+            }
+        }
+
+        public override void OnSetSerialization(CredentialSerialization inboundSerialization)
+        {
+            this.LastSetSerialization = inboundSerialization;
+        }
+
         public override bool IsUsageScenarioSupported(UsageScenario cpus, CredUIWinFlags dwFlags)
         {
             return cpus == UsageScenario.CredUI;

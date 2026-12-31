@@ -38,8 +38,14 @@ namespace Lithnet.CredentialProvider
         {
             try
             {
-                this.InboundSerialization = pcpcs;
-                this.OnSetSerialization(pcpcs);
+                if (pcpcs.SerializationSize > int.MaxValue || (pcpcs.SerializationSize > 0 && pcpcs.SerializationData == IntPtr.Zero))
+                {
+                    this.logger.LogError($"SetSerialization received an invalid serialization buffer of {pcpcs.SerializationSize} bytes");
+                    return HRESULT.E_INVALIDARG;
+                }
+
+                CredentialSerialization inboundSerialization = this.StoreInboundSerialization(pcpcs);
+                this.OnSetSerialization(inboundSerialization);
                 return HRESULT.S_OK;
             }
             catch (Exception ex)
@@ -87,7 +93,14 @@ namespace Lithnet.CredentialProvider
                     this.credentialProviderEventsAdviseContext = IntPtr.Zero;
                 }
 
-                this.OnUnload();
+                try
+                {
+                    this.OnUnload();
+                }
+                finally
+                {
+                    this.ClearInboundSerialization();
+                }
 
                 return HRESULT.S_OK;
             }
